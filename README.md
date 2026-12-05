@@ -57,7 +57,7 @@ report_survey_estimation()
 4. **Any survey function.** Run `svyglm()`, `svychisq()` or any other function of the survey package.
 5. **Saved tables.** Add or subtract two tables from independent samples.
 
-New to the app? The [step-by-step example](tutorial/README.md), with pictures, makes a first table from the
+To try the app or JASP with a file, use the made-up data in [`examples/`](examples/README.md). New to the app? The [step-by-step example](tutorial/README.md), with pictures, makes a first table from the
 example data.
 
 Every result can be saved as an Excel file with the R script that makes it again. The app runs on your own
