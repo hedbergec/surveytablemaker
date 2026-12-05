@@ -59,3 +59,23 @@ test_that("a Taylor design is set from the inputs, and saving writes the workboo
     expect_setequal(list.files(folder), c("people.xlsx", "people.R"))
   })
 })
+
+test_that("Browse puts the folder chosen in the box, which starts at Documents", {
+  expect_true(dir.exists(surveytablemaker:::documents_folder()))
+  updated <- NULL
+  local_mocked_bindings(choose_folder = function(start) "/chosen/folder")
+  local_mocked_bindings(updateTextInput = function(session, inputId, label = NULL, value = NULL, ...) {
+    updated <<- list(id = inputId, value = value)
+  }, .package = "shiny")
+  shiny::testServer(surveytablemaker:::app_server, {
+    session$setInputs(prep_folder = surveytablemaker:::documents_folder(), prep_browse = 1)
+    expect_equal(updated, list(id = "prep_folder", value = "/chosen/folder"))
+  })
+
+  updated <- NULL
+  local_mocked_bindings(choose_folder = function(start) NULL)
+  shiny::testServer(surveytablemaker:::app_server, {
+    session$setInputs(prep_folder = "~", prep_browse = 1)
+    expect_null(updated)
+  })
+})

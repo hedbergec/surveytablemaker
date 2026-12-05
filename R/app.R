@@ -222,7 +222,7 @@ app_ui <- function() {
         bslib::nav_panel("Save the data", bslib::card_body(
           fillable = FALSE,
           shiny::p("Saves the prepared data as a CSV file, and the R script that makes it from the original file."),
-          shiny::textInput("prep_folder", "Folder", getwd(), width = "100%"),
+          folder_input("prep_folder", "prep_browse"),
           shiny::textInput("prep_file", "File name", "prepared_data", width = "100%"),
           shiny::div(
             class = "d-flex gap-2",
@@ -554,6 +554,7 @@ app_server <- function(input, output, session, start_data = NULL, start_design =
     shiny::req(current())
     paste(data_script(current(), paste0(file_name(input$prep_file, "prepared_data"), ".csv")), collapse = "\n")
   })
+  browse_folder(input, session, "prep_browse", "prep_folder")
   shiny::observeEvent(input$prep_write, {
     tryCatch({
       folder <- path.expand(trimws(input$prep_folder))
@@ -809,7 +810,7 @@ result_ui <- function(id, x, save) {
     col_widths = c(6, 6),
     shiny::div(
       shiny::h6("Save to this computer"),
-      shiny::textInput(key("folder"), "Folder", getwd(), width = "100%"),
+      folder_input(key("folder"), key("browse")),
       shiny::textInput(key("file"), "File name", base, width = "100%"),
       shiny::actionButton(key("write"), "Save Excel file and R script", class = "btn-primary")
     ),
@@ -890,6 +891,8 @@ result_view <- function(id, result, input, output, session, on_save = NULL) {
     content = function(file) save_script(result(), file, excel_file = paste0(file_base(), ".xlsx"), overwrite = TRUE)
   )
 
+  browse_folder(input, session, key("browse"), key("folder"))
+
   shiny::observeEvent(input[[key("write")]], {
     tryCatch({
       folder <- path.expand(trimws(input[[key("folder")]]))
@@ -955,4 +958,70 @@ html_grid <- function(grid) {
       shiny::tags$tr(lapply(names(grid), function(n) cell(n, grid[[n]][i])))
     }))
   ))
+}
+
+# ---- Choosing a folder -------------------------------------------------------------------
+
+# A folder box with a Browse button. It starts at the user's Documents folder.
+folder_input <- function(id, browse_id) {
+  shiny::div(
+    class = "d-flex gap-2 align-items-end",
+    shiny::div(class = "flex-grow-1", shiny::textInput(id, "Folder", documents_folder(), width = "100%")),
+    shiny::div(class = "mb-3", shiny::actionButton(browse_id, "Browse...", icon = shiny::icon("folder-open")))
+  )
+}
+
+# The Browse button opens the computer's own folder dialog and puts the folder chosen in the box
+browse_folder <- function(input, session, browse_id, folder_id) {
+  shiny::observeEvent(input[[browse_id]], {
+    chosen <- tryCatch(choose_folder(path.expand(trimws(input[[folder_id]] %||% ""))), error = function(e) NULL)
+    if (is.null(chosen)) {
+      shiny::showNotification("No folder was chosen. You can also type the folder.", type = "message")
+    } else {
+      shiny::updateTextInput(session, folder_id, value = chosen)
+    }
+  })
+}
+
+# The user's Documents folder, or the home folder if there is none
+documents_folder <- function() {
+  home <- if (.Platform$OS.type == "windows") Sys.getenv("USERPROFILE", path.expand("~")) else path.expand("~")
+  docs <- file.path(home, "Documents")
+  normalizePath(if (dir.exists(docs)) docs else home, winslash = "/", mustWork = FALSE)
+}
+
+# Ask for a folder with the computer's own dialog. NULL when the dialog is cancelled or cannot be shown.
+choose_folder <- function(start = documents_folder()) {
+  if (!nzchar(start) || !dir.exists(start)) start <- documents_folder()
+  clean <- function(x) {
+    if (length(x) == 0 || is.na(x[1]) || !nzchar(x[1])) return(NULL)
+    normalizePath(sub("[/\\\\]+$", "", x[1]), winslash = "/", mustWork = FALSE)
+  }
+  run <- function(command, args) {
+    out <- suppressWarnings(system2(command, args, stdout = TRUE, stderr = FALSE))
+    if (!is.null(attr(out, "status")) && attr(out, "status") != 0) character() else out
+  }
+
+  if (requireNamespace("rstudioapi", quietly = TRUE) && rstudioapi::isAvailable() &&
+      rstudioapi::hasFun("selectDirectory")) {
+    return(clean(rstudioapi::selectDirectory(caption = "Choose a folder", path = start)))
+  }
+  if (.Platform$OS.type == "windows") {
+    return(clean(utils::choose.dir(default = normalizePath(start, winslash = "\\"), caption = "Choose a folder")))
+  }
+  if (Sys.info()[["sysname"]] == "Darwin") {
+    script <- sprintf('POSIX path of (choose folder with prompt "Choose a folder" default location (POSIX file "%s"))',
+                      start)
+    return(clean(run("osascript", c("-e", shQuote(script)))))
+  }
+  if (nzchar(Sys.which("zenity"))) {
+    return(clean(run("zenity", c("--file-selection", "--directory", shQuote(paste0("--filename=", start, "/"))))))
+  }
+  if (nzchar(Sys.which("kdialog"))) {
+    return(clean(run("kdialog", c("--getexistingdirectory", shQuote(start)))))
+  }
+  if (capabilities("tcltk") && requireNamespace("tcltk", quietly = TRUE)) {
+    return(clean(tcltk::tk_choose.dir(default = start, caption = "Choose a folder")))
+  }
+  NULL
 }

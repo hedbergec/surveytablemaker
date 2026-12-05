@@ -149,8 +149,7 @@
 .stmSave <- function(jaspResults, options, result, dependencies, position) {
   if (!isTRUE(options$saveResults) || is.null(result)) return()
   note <- tryCatch({
-    folder <- .stmBlank(options$saveFolder)
-    if (is.null(folder)) stop(gettext("Type the folder to save the files in."))
+    folder <- .stmBlank(options$saveFolder) %||% .stmDocuments()
     if (!dir.exists(folder)) stop(gettextf("This folder does not exist: %s", folder))
     name <- sub("\\.(xlsx|R)$", "", .stmBlank(options$saveName) %||% "survey_results")
     files <- surveytablemaker::write_estimates(result, file.path(folder, paste0(name, ".xlsx")), overwrite = TRUE,
@@ -181,4 +180,11 @@
   }
   table$setData(df)
   table
+}
+
+# The user's Documents folder, or the home folder if there is none
+.stmDocuments <- function() {
+  home <- if (.Platform$OS.type == "windows") Sys.getenv("USERPROFILE", path.expand("~")) else path.expand("~")
+  docs <- file.path(home, "Documents")
+  normalizePath(if (dir.exists(docs)) docs else home, winslash = "/", mustWork = FALSE)
 }

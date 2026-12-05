@@ -23,7 +23,7 @@ Both analyses have the same first three sections:
    replicate weights of any kind, and a variable whose values are separate samples, such as the survey year.
 
 Every result shows the **R script, with comments, that makes it again** outside JASP, and can be saved as an Excel
-file with that script.
+file with that script, in a folder chosen with *Browse* (your Documents folder if none is chosen).
 
 ## Install
 

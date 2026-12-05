@@ -42,9 +42,11 @@ Section
 		label:	qsTr("Save the prepared data as a CSV file, with its R script")
 		info:	qsTr("Writes the data after these steps, and the R script that makes them from the original file.")
 
-		TextField
+		FileSelector
 		{
 			name:				"preparedPath"
+			save:				true
+			filter:				"CSV files (*.csv)"
 			label:				qsTr("Path of the CSV file")
 			placeholderText:	qsTr("For example C:/data/prepared.csv")
 			fieldWidth:			380

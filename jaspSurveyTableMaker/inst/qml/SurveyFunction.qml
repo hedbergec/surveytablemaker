@@ -109,7 +109,7 @@ Form
 			label:	qsTr("Save the Excel file and the R script")
 			info:	qsTr("Files with the same name are replaced.")
 
-			TextField { name: "saveFolder";	label: qsTr("Folder");		placeholderText: qsTr("For example C:/results");	fieldWidth: 380 }
+			FileSelector { name: "saveFolder"; label: qsTr("Folder"); directory: true; placeholderText: qsTr("Empty: your Documents folder"); fieldWidth: 380 }
 			TextField { name: "saveName";	label: qsTr("File name");	defaultValue: "survey_results";						fieldWidth: 200 }
 		}
 	}

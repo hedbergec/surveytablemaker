@@ -40,6 +40,8 @@ Suggests:
     knitr,
     readxl,
     rmarkdown,
+    rstudioapi,
+    tcltk,
     testthat (>= 3.0.0),
     withr
 VignetteBuilder: knitr

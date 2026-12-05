@@ -20,9 +20,11 @@ Section
 		RadioButton { value: "file"; label: qsTr("A file on this computer") }
 	}
 
-	TextField
+	FileSelector
 	{
 		name:				"filePath"
+		save:				false
+		filter:				"Data files (*.csv *.tsv *.txt *.gz *.rds *.sav *.dta *.sas7bdat *.xlsx *.xls *.dat)"
 		label:				dataSource.value === "file" ? qsTr("Path of the file") : qsTr("Path of the file, for the R script")
 		placeholderText:	qsTr("For example C:/data/psam_p04.csv")
 		fieldWidth:			420
@@ -44,9 +46,11 @@ Section
 		info:		qsTr("ACS PUMS files get a YEAR variable from SERIALNO. IPUMS CPS extracts need their DDI file (.xml), and the March supplement records are dropped.")
 	}
 
-	TextField
+	FileSelector
 	{
 		name:		"ddiPath"
+		save:		false
+		filter:		"IPUMS DDI files (*.xml)"
 		label:		qsTr("Path of the IPUMS DDI file (.xml)")
 		visible:	dataSource.value === "file" && fileKind.value === "cps"
 		fieldWidth:	420

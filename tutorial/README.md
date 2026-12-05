@@ -122,7 +122,8 @@ The **R script** tab has R code, with comments, that makes the same table again.
 
 Below the table:
 
-* **Save Excel file and R script** saves both in the folder you type, with the file name you type.
+* **Save Excel file and R script** saves both in the folder shown, with the file name shown. The folder starts as
+  your Documents folder; press **Browse...** to choose another, or type one.
 * **Or download** saves the Excel file or the R script through your browser.
 
 The Excel file has one sheet for each value: estimates, standard errors, confidence intervals, relative standard
