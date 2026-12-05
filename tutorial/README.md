@@ -1,7 +1,7 @@
 # Your first table: a step-by-step example
 
-This example makes a simple table in the app: the share of adults age 25 to 64 with an associate degree or higher,
-by state (rows) and by sex (columns). It uses the made-up example data that come with the package, so you do not
+This example makes a simple table in the app: the share of people age 16 to 64 who are working, by state (rows) and
+by sex (columns). It uses the made-up example data that come with the package, so you do not
 need a data file. It takes about five minutes.
 
 *Every number in these pictures comes from made-up data and means nothing.*
@@ -28,8 +28,8 @@ The app says that 6,000 records and 104 variables are loaded. It also sets two t
 * **Variable whose values are separate samples**: *YEAR*. The data have two years, and each is estimated on its own.
 
 The list at the bottom shows every variable and some of its values. The codes are explained in the package's help
-(`?acs_example`): for example, `STATE` is a state code, `SEX` is 1 for male and 2 for female, and `SCHL` is the
-highest level of school.
+(`?acs_example`): for example, `STATE` is a state code, `SEX` is 1 for male and 2 for female, and `ESR` is employment
+status.
 
 ![The Data tab after loading the example](images/02-data-loaded.png)
 
@@ -41,17 +41,16 @@ codes in the data. Type (or copy) these:
 **Title:**
 
 ```
-Associate degree or higher, age 25 to 64 (made-up data)
+Working, age 16 to 64, by state and sex (made-up data)
 ```
 
-**Rows**, in *Mutate statements that define row variables*. The state codes 4 and 6 are Arizona and California:
+**Rows**, in *Mutate statements that define row variables*. This gives each state code its name:
 
 ```r
-State = case_when(
-  STATE == 4 ~ "Arizona",
-  STATE == 6 ~ "California",
-  TRUE ~ "Other states"
-)
+State = factor(STATE,
+  levels = c(4, 6, 8, 32, 35, 49),
+  labels = c("Arizona", "California", "Colorado",
+             "Nevada", "New Mexico", "Utah"))
 ```
 
 **Columns**, in *Mutate statements that define column variables*:
@@ -64,14 +63,14 @@ Sex = if_else(SEX == 1, "Male", "Female")
 variables* type:
 
 ```r
-# SCHL 20 and up: associate degree or higher
-Degree = as.numeric(SCHL >= 20)
+# ESR 1, 2, 4, 5: employed (civilian or armed forces)
+Working = as.numeric(ESR %in% c(1, 2, 4, 5))
 ```
 
-`Degree` is 1 for people with a degree and 0 for others, so its mean is the share with a degree.
+`Working` is 1 for people who are employed and 0 for others, so its mean is the share working.
 
 As you type, the new names appear in the boxes below each statement: *Row variables to use* (`State`), *Column
-variables to use* (`Sex`) and *Estimate the statistic from* (`Degree`). If one is missing, click the box and choose it.
+variables to use* (`Sex`) and *Estimate the statistic from* (`Working`). If one is missing, click the box and choose it.
 
 ![The Table tab with rows, columns and the analysis variable](images/03-define-table.png)
 
@@ -80,13 +79,13 @@ variables to use* (`Sex`) and *Estimate the statistic from* (`Degree`). If one i
 Open **Who is estimated** at the bottom of the left side, and type:
 
 ```r
-AGEP >= 25 & AGEP <= 64
+AGEP >= 16 & AGEP <= 64
 ```
 
-This estimates for people age 25 to 64. The app keeps the whole sample design, so the standard errors are right for
+This estimates for people age 16 to 64. The app keeps the whole sample design, so the standard errors are right for
 this group. Leave *Years* empty to get both years.
 
-![Who is estimated: adults age 25 to 64](images/04-who-is-estimated.png)
+![Who is estimated: people age 16 to 64](images/04-who-is-estimated.png)
 
 ## Step 4. Check the new variables
 
@@ -114,7 +113,7 @@ each estimate) or the weighted N. Here is N:
 ## Step 6. See the R script
 
 The **R script** tab has R code, with comments, that makes the same table again. Your own comments, such as
-`# SCHL 20 and up`, are kept.
+`# ESR 1, 2, 4, 5: employed`, are kept.
 
 ![The R script that makes the table again](images/08-r-script.png)
 
@@ -137,8 +136,8 @@ that explains the table, and the R script.
 * Add a second column variable, such as `Hispanic = if_else(HISP > 1, "Hispanic", "Not Hispanic")`, and choose both
   `Sex` and `Hispanic` under *Column variables to use*.
 * Use the **2. Prepare** tab to keep only some states before making tables.
-* Use **4. Any survey function** for a regression: function `svyglm`, formula `Degree ~ AGEP`, other arguments
-  `family = quasibinomial()`, and the `Degree` statement in its mutate box.
+* Use **4. Any survey function** for a regression: function `svyglm`, formula `Working ~ AGEP`, other arguments
+  `family = quasibinomial()`, and the `Working` statement in its mutate box.
 
 When you have your own data, choose its file on the **1. Data** tab and say how its sample was drawn. Your survey's
 documentation has the weights, strata, clusters or replicate weights to use.

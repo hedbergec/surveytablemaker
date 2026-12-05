@@ -129,6 +129,20 @@ acs$DIS   <- ifelse(rowSums(acs[, c("DDRS", "DEAR", "DEYE", "DOUT", "DPHY", "DRE
                     1L, 2L)                                             # 1 with a disability, 2 without
 for (v in c("HISP", "RAC1P", "ESR")) acs[[v]] <- as.integer(acs[[v]])
 
+# Replicate weights: each one is the person weight times a successive difference factor (1 - 1/sqrt(2), 1 or
+# 1 + 1/sqrt(2), as in the ACS), perturbed by random noise of up to 15 percent, so that no replicate weight is a
+# simple multiple of the person weight. A separate seed, with the random state put back afterwards, leaves every other
+# value as it was.
+saved_seed <- .Random.seed
+set.seed(2026)
+factors <- c(1 - 2^-0.5, 1, 1 + 2^-0.5)
+for (r in 1:80) {
+  factor <- sample(factors, nrow(acs), replace = TRUE, prob = c(1, 2, 1))
+  noise <- runif(nrow(acs), 0.85, 1.15)
+  acs[[paste0("PWGTP", r)]] <- as.integer(pmax(round(acs$PWGTP * factor * noise), 0))
+}
+assign(".Random.seed", saved_seed, envir = globalenv())
+
 first <- c("SERIALNO", "SPORDER", "YEAR", "STATE", "PUMA", "AGEP", "SEX", "HISP", "RAC1P", "SCHL", "SCH",
            "ESR", "LANX", "ENG", "POVPIP", "PINCP", "DIS", "DDRS", "DEAR", "DEYE", "DOUT", "DPHY", "DREM")
 acs <- acs[, c(first, setdiff(names(acs), first))]
