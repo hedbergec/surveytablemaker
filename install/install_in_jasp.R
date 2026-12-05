@@ -4,13 +4,36 @@
 # Run code:
 #   source("https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/install/install_in_jasp.R")
 #
-# The module and the R packages it needs are installed with JASP's own R, into a folder of their own. Nothing else is
-# changed. No build tools are needed on Windows or a Mac: JASP already has jaspBase, and the other packages come
+# The module and the R packages it needs are installed by a separate copy of JASP's own R, into a folder of their own.
+# JASP's running session and everything else are not changed. No build tools are needed on Windows or a Mac: JASP already has jaspBase, and the other packages come
 # ready-built from CRAN.
 #
 # This software is provided "as is", without warranty of any kind (MIT license).
 
 local({
+  # ---- In JASP: run the installation in a separate copy of JASP's R, so that JASP's own session is not changed ----
+  if (!nzchar(Sys.getenv("STM_JASP_INSTALL_CHILD"))) {
+    installer <- Sys.getenv("JASP_INSTALLER",
+                            "https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/install/install_in_jasp.R")
+    r <- file.path(R.home("bin"), if (.Platform$OS.type == "windows") "R.exe" else "R")
+    script <- tempfile(fileext = ".R")
+    writeLines(sprintf("source(%s)", deparse(installer)), script)
+    old <- Sys.getenv(c("STM_JASP_INSTALL_CHILD", "JASP_R_HOME", "R_HOME"), unset = NA)
+    on.exit({
+      for (name in names(old)) if (is.na(old[[name]])) Sys.unsetenv(name) else do.call(Sys.setenv, as.list(old[name]))
+    }, add = TRUE)
+    Sys.setenv(STM_JASP_INSTALL_CHILD = "1", JASP_R_HOME = R.home(), R_HOME = R.home())
+    message("Installing the Survey Tables module. This takes a few minutes; JASP waits until it is done.")
+    output <- suppressWarnings(system2(r, c("--vanilla", "-s", "-f", shQuote(script)), stdout = TRUE, stderr = TRUE))
+    status <- attr(output, "status")
+    cat(output, sep = "\n")
+    if (!is.null(status) && status != 0) {
+      stop("The installation did not finish. The messages above say why.", call. = FALSE)
+    }
+    return(invisible(TRUE))
+  }
+
+  # ---- In the separate R: install ----
   home <- if (.Platform$OS.type == "windows") Sys.getenv("USERPROFILE", path.expand("~")) else path.expand("~")
   lib <- Sys.getenv("JASP_MODULE_LIBRARY", file.path(home, "jasp-survey-tables"))
   dir.create(lib, recursive = TRUE, showWarnings = FALSE)
@@ -19,8 +42,7 @@ local({
   if (is.null(repos) || !nzchar(repos["CRAN"]) || identical(unname(repos["CRAN"]), "@CRAN@")) {
     options(repos = c(CRAN = "https://cloud.r-project.org"))
   }
-  message("Installing the Survey Tables module with R ", getRversion(), " into ", lib, ".\n",
-          "This takes a few minutes. Please wait until it says Done.")
+  message("Installing with R ", getRversion(), " into ", lib, ".")
 
   # The packages the module needs, built for this version of R, in the module's own folder
   old_paths <- .libPaths()
@@ -57,7 +79,7 @@ local({
   # The folder for JASP holds only what the module needs
   unlink(file.path(lib, "remotes"), recursive = TRUE)
 
-  message(
+  cat(
     "\nDone. Now add the module to JASP:\n",
     "  1. Open the menu (three lines, top left) > Preferences > Advanced.\n",
     "  2. Tick 'Developer mode'.\n",
@@ -65,7 +87,7 @@ local({
     "       ", lib, "\n\n",
     "     and the module name to:  jaspSurveyTableMaker\n",
     "  4. Click + (top right) > Install Developer Module.\n\n",
-    "If you update JASP, run this line again: a new JASP can come with a new version of R."
+    "If you update JASP, run this line again: a new JASP can come with a new version of R.\n"
   )
   invisible(lib)
 })
