@@ -32,7 +32,8 @@ result, in code, in a point-and-click app, or in [JASP](https://jasp-stats.org).
 | Linux | `source("https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/install/install_linux.R")` |
 
    The script asks what to install: the R package and its app, or those and the module for JASP. Choose the first if
-   you will not use JASP.
+   you will not use JASP. (The JASP module can also be installed from inside JASP, without R: see
+   [Use it in JASP](#use-it-in-jasp).)
 3. To update later, run the same line again.
 
 If you would rather type the commands yourself, the R package alone needs only:
@@ -136,33 +137,29 @@ that uses the result, such as `regTermTest()` or `svycontrast()`.
 
 The same features are available in [JASP](https://jasp-stats.org) as a module called **Survey Tables**.
 
-1. Install JASP and R.
+1. Install JASP (free) from <https://jasp-stats.org/download/>. On a Mac, choose Apple silicon or Intel to match
+   your Mac. On Linux, install JASP from Flathub: <https://flathub.org/apps/org.jaspstats.JASP>. You do not need to
+   install R: the module uses the R inside JASP.
+2. In JASP, click the **+** at the top right and turn on **R console**. Click the new **R** button in the ribbon.
+3. Paste this line into the R console and click **Run code**:
 
-   **Get JASP** (free) from <https://jasp-stats.org/download/>:
+   ```r
+   source("https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/install/install_in_jasp.R")
+   ```
 
-   * Windows: the Windows installer on that page.
-   * Mac: the macOS download on that page (choose Apple silicon or Intel to match your Mac).
-   * Linux: JASP from Flathub, <https://flathub.org/apps/org.jaspstats.JASP>.
+   Wait until it says **Done**. It installs the module, with JASP's own version of R, into the folder
+   `jasp-survey-tables` in your home folder (for example `C:/Users/you/jasp-survey-tables` on Windows or
+   `/Users/you/jasp-survey-tables` on a Mac), and shows the folder's full name.
+4. Open the menu (the three lines at the top left), go to *Preferences > Advanced*, and tick *Developer mode*. Set
+   *Development module* to that folder, and type `jaspSurveyTableMaker` as the module name.
+5. Click the **+** at the top right and choose *Install Developer Module*. A **Survey Tables** button appears.
 
-   Get R (version 4.1 or later) from <https://cran.r-project.org>.
-2. Open R and run the line for your computer, and choose the JASP module when asked:
+**To update**, or after you update JASP (a new JASP can come with a new version of R), run the line in step 3 again,
+then click the refresh button next to the module in the **+** menu.
 
-| Your computer | Run this one line in R |
-|---|---|
-| Windows | `source("https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/install/install_windows.R")` |
-| Mac | `source("https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/install/install_mac.R")` |
-| Linux | `source("https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/install/install_linux.R")` |
+If you have R and want the R package too, the lines in [Install](#install) above can install both: choose the JASP
+module when asked, and the script runs step 3 for you with JASP's R.
 
-   The JASP module needs tools that build R packages. The script checks for them and says what to do if they are
-   missing: [Rtools](https://cran.r-project.org/bin/windows/Rtools/) on Windows, Apple's command line tools on a Mac
-   (it opens the installer), or a C++ compiler and some system libraries on Linux (it prints the command). At the end
-   it prints a folder. Copy it.
-3. In JASP, open the menu (the three lines at the top left) and go to *Preferences > Advanced*. Tick
-   *Developer mode*, paste the folder into *Development module*, and type `jaspSurveyTableMaker` as the module name.
-4. Click the **+** at the top right of JASP and choose *Install Developer Module*. A **Survey Tables** button
-   appears.
-
-To update, run the same line again, then click the refresh button next to the module in JASP's **+** menu.
 More about the module is in its [README](jaspSurveyTableMaker/README.md).
 
 ## Good to know
