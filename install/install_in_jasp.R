@@ -35,9 +35,9 @@ local({
 
   # ---- In the separate R: install ----
   home <- if (.Platform$OS.type == "windows") Sys.getenv("USERPROFILE", path.expand("~")) else path.expand("~")
-  lib <- Sys.getenv("JASP_MODULE_LIBRARY", file.path(home, "jasp-survey-tables"))
+  lib <- trimws(Sys.getenv("JASP_MODULE_LIBRARY", file.path(home, "jasp-survey-tables")))
   dir.create(lib, recursive = TRUE, showWarnings = FALSE)
-  lib <- normalizePath(lib, winslash = "/")
+  lib <- trimws(normalizePath(trimws(lib), winslash = "/"))      # no stray spaces: JASP would not find the folder
   repos <- getOption("repos")
   if (is.null(repos) || !nzchar(repos["CRAN"]) || identical(unname(repos["CRAN"]), "@CRAN@")) {
     options(repos = c(CRAN = "https://cloud.r-project.org"))
@@ -79,15 +79,34 @@ local({
   # The folder for JASP holds only what the module needs
   unlink(file.path(lib, "remotes"), recursive = TRUE)
 
+  # Copy the folder to the clipboard, exactly, so that it can be pasted into JASP without typing
+  copied <- tryCatch({
+    if (.Platform$OS.type == "windows") {
+      utils::writeClipboard(lib)
+    } else if (Sys.info()[["sysname"]] == "Darwin") {
+      con <- pipe("pbcopy", "w"); cat(lib, file = con); close(con)
+    } else if (nzchar(Sys.which("wl-copy"))) {
+      system2("wl-copy", shQuote(lib))
+    } else if (nzchar(Sys.which("xclip"))) {
+      con <- pipe("xclip -selection clipboard", "w"); cat(lib, file = con); close(con)
+    } else {
+      stop("no clipboard")
+    }
+    TRUE
+  }, error = function(e) FALSE)
+
   cat(
     "\nDone. Now add the module to JASP:\n",
     "  1. Open the menu (three lines, top left) > Preferences > Advanced.\n",
     "  2. Tick 'Developer mode'.\n",
-    "  3. Set 'Development module' to this folder:\n\n",
-    "       ", lib, "\n\n",
-    "     and the module name to:  jaspSurveyTableMaker\n",
+    "  3. Set 'Development module' to this folder",
+    if (copied) " (it is already copied: just paste it)", ":\n\n",
+    lib, "\n\n",                                 # at the start of its own line, so a whole-line copy is exact
+    "     Paste it with nothing before or after it, not even a space.\n",
+    "     Set the module name to:  jaspSurveyTableMaker\n",
     "  4. Click + (top right) > Install Developer Module.\n\n",
-    "If you update JASP, run this line again: a new JASP can come with a new version of R.\n"
+    "If you update JASP, run this line again: a new JASP can come with a new version of R.\n",
+    sep = ""                                     # nothing printed next to the folder, not even a space
   )
   invisible(lib)
 })
