@@ -1,0 +1,45 @@
+Package: surveytablemaker
+Title: Make Tables of Survey Estimates and Standard Errors with a 'shiny' App
+Version: 0.1.0
+Authors@R:
+    person("Hedberg", role = c("aut", "cre"), email = "maintainer@example.com")
+Description: Makes tables from survey microdata by wrapping the 'survey' package.
+    Row, column and analysis variables are defined with 'dplyr' mutate()
+    statements, either in a 'shiny' app opened with report_survey_estimation() or
+    in code. Every cell comes with its standard error, relative standard error,
+    margin of error, unweighted N and weighted N. Ready-made settings cover
+    American Community Survey Public Use Microdata Sample files (successive
+    difference replicate weights) and Current Population Survey basic monthly
+    files (Bureau of Labor Statistics generalized variance function). Any design
+    made with the 'survey' package can also be used. Includes the geography
+    crosswalk and recodes for Arizona educational attainment tables.
+License: MIT + file LICENSE
+Encoding: UTF-8
+LazyData: true
+URL: https://github.com/hedbergec/surveytablemaker
+BugReports: https://github.com/hedbergec/surveytablemaker/issues
+Depends:
+    R (>= 4.1.0)
+Imports:
+    bslib,
+    data.table,
+    dplyr,
+    DT,
+    openxlsx,
+    readr,
+    rlang,
+    shiny,
+    stats,
+    survey,
+    utils
+Suggests:
+    haven,
+    ipumsr,
+    knitr,
+    readxl,
+    rmarkdown,
+    testthat (>= 3.0.0)
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+Roxygen: list(markdown = TRUE)
+Config/roxygen2/version: 8.1.0

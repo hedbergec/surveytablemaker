@@ -1,0 +1,8 @@
+^.*\.Rproj$
+^\.Rproj\.user$
+^data-raw$
+^\.git$
+^\.github$
+^\.DS_Store$
+^LICENSE\.md$
+^tests/testthat/_problems$

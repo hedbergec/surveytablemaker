@@ -1,0 +1,17 @@
+.Rproj.user
+.Rhistory
+.RData
+.DS_Store
+*.Rcheck/
+*.tar.gz
+
+# Survey microdata must not be committed. IPUMS terms of use do not allow redistribution.
+*.dat
+*.dat.gz
+*.sav
+*.dta
+*.rds
+psam_p*.csv
+
+# Left by failed test runs
+tests/testthat/_problems/
