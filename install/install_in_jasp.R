@@ -98,8 +98,9 @@ local({
   cat(
     "\nDone. Now add the module to JASP:\n",
     "  1. Open the menu (three lines, top left) > Preferences > Advanced.\n",
-    "  2. Tick 'Developer mode'.\n",
-    "  3. Set 'Development module' to this folder",
+    "  2. Tick 'Developer mode', and under Development module tick 'Enable renv mode'\n",
+    "     (it loads the module from a folder of installed packages, which is what this made).\n",
+    "  3. Set the library folder to this folder",
     if (copied) " (it is already copied: just paste it)", ":\n\n",
     lib, "\n\n",                                 # at the start of its own line, so a whole-line copy is exact
     "     Paste it with nothing before or after it, not even a space.\n",

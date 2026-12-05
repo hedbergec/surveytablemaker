@@ -40,8 +40,11 @@ file with that script, in a folder chosen with *Browse* (your Documents folder i
    Wait until it says **Done**. It installs the module, with JASP's own version of R, into the folder
    `jasp-survey-tables` in your home folder (for example `C:/Users/you/jasp-survey-tables` on Windows or
    `/Users/you/jasp-survey-tables` on a Mac), and shows the folder's full name.
-4. Open the menu (the three lines at the top left), go to *Preferences > Advanced*, and tick *Developer mode*. Set
-   *Development module* to that folder, and type `jaspSurveyTableMaker` as the module name.
+4. Open the menu (the three lines at the top left), go to *Preferences > Advanced*, and tick *Developer mode*. Under
+   *Development module*, tick **Enable renv mode** (it loads the module from a folder of installed packages; without
+   it, JASP asks for a source folder instead). Paste the folder into the folder box, with nothing before or after
+   it, and type `jaspSurveyTableMaker` as the module name. (The installer copies the folder for you, so you can just
+   paste it.)
 5. Click the **+** at the top right and choose *Install Developer Module*. A **Survey Tables** button appears.
 
 **To update**, or after you update JASP (a new JASP can come with a new version of R), run the line in step 3 again,
