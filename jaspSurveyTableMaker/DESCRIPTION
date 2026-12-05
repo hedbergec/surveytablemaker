@@ -3,7 +3,8 @@ Type: Package
 Title: Survey Tables and Survey Functions in JASP
 Version: 0.2.0
 Authors@R:
-    person("Hedberg", role = c("aut", "cre"), email = "hedbergec@gmail.com")
+    person("Eric", "Hedberg", role = c("aut", "cre", "cph"), email = "hedbergec@gmail.com",
+           comment = c(affiliation = "Design Effects, LLC"))
 Description: A JASP module for the 'surveytablemaker' package. Read a data file or use the data open in JASP,
     create variables with 'dplyr' mutate statements, keep records, describe the sample design, and make tables of
     survey estimates with standard errors, or run any function of the 'survey' package. Every result comes with an

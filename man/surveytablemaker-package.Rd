@@ -77,11 +77,11 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Hedberg \email{hedbergec@gmail.com}
+\strong{Maintainer}: Eric Hedberg \email{hedbergec@gmail.com} (affiliation: Design Effects, LLC) [copyright holder]
 
 Authors:
 \itemize{
-  \item Hedberg \email{hedbergec@gmail.com}
+  \item Eric Hedberg \email{hedbergec@gmail.com} (affiliation: Design Effects, LLC) [copyright holder]
 }
 
 }

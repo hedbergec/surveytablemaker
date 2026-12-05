@@ -7,8 +7,8 @@ Description
 	title:			qsTr("Survey Tables")
 	description:	qsTr("Survey estimates with the R survey package: create variables, keep records, describe the sample design, and make tables of estimates with standard errors, or run any survey function. Every result comes with an R script that makes it again.")
 	version:		"0.2.0"
-	author:			"Hedberg"
-	maintainer:		"Hedberg <hedbergec@gmail.com>"
+	author:			"Eric Hedberg, Design Effects, LLC"
+	maintainer:		"Eric Hedberg <hedbergec@gmail.com>"
 	website:		"https://github.com/hedbergec/surveytablemaker"
 	license:		"MIT"
 	icon:			"surveytable.svg"

@@ -2,7 +2,8 @@ Package: surveytablemaker
 Title: A Wrapper for the 'survey' Package with Tables, an App and Reproducible Scripts
 Version: 0.2.0
 Authors@R:
-    person("Hedberg", role = c("aut", "cre"), email = "hedbergec@gmail.com")
+    person("Eric", "Hedberg", role = c("aut", "cre", "cph"), email = "hedbergec@gmail.com",
+           comment = c(affiliation = "Design Effects, LLC"))
 Description: Wraps the 'survey' package from reading a file to a finished result.
     Variables are created with 'dplyr' mutate() statements, records are kept or
     dropped with conditions, and the sample design is described once: strata,
