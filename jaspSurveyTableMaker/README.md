@@ -37,21 +37,19 @@ file with that script, in a folder chosen with *Browse* (your Documents folder i
    source("https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/install/install_in_jasp.R")
    ```
 
-   Wait until it says **Done**. It installs the module, with JASP's own version of R, into the folder
-   `jasp-survey-tables` in your home folder (for example `C:/Users/you/jasp-survey-tables` on Windows or
-   `/Users/you/jasp-survey-tables` on a Mac), and shows the folder's full name.
-4. Open the menu (the three lines at the top left), go to *Preferences > Advanced*, and tick *Developer mode*. Under
-   *Development module*, tick **Enable renv mode** (it loads the module from a folder of installed packages; without
-   it, JASP asks for a source folder instead). Paste the folder into the folder box, with nothing before or after
-   it, and type `jaspSurveyTableMaker` as the module name. (The installer copies the folder for you, so you can just
-   paste it.)
-5. Click the **+** at the top right and choose *Install Developer Module*. A **Survey Tables** button appears.
+   Wait until it says **Done** (a minute or two). It makes the file `jaspSurveyTableMaker.JASPModule` in your
+   Documents folder, built for JASP's own version of R, and copies the file's name for you.
+4. Click the **+** at the top right, choose **Install Module**, and choose that file. A **Survey Tables** button
+   appears in the ribbon, and it stays installed when you close JASP.
 
-**To update**, or after you update JASP (a new JASP can come with a new version of R), run the line in step 3 again,
-then click the refresh button next to the module in the **+** menu.
+If you tried Survey Tables as a developer module before, first turn that off: menu (the three lines at the top
+left) > *Preferences > Advanced* > untick *Developer mode*.
+
+**To update**, or after you update JASP (a new JASP can come with a new version of R), run the line in step 3 again
+and install the new file.
 
 If you have R and want the R package too, the lines in the main README's [Install](../README.md#install) can install both: choose the JASP
-module when asked, and the script runs step 3 for you with JASP's R.
+module when asked, and the script runs step 3 for you with JASP's R. Then do step 4.
 
 ## Use
 
@@ -68,8 +66,9 @@ module when asked, and the script runs step 3 for you with JASP's R.
 The tests in `tests/testthat` run both analyses with [jaspTools](https://github.com/jasp-stats/jaspTools), which reads
 the forms with jaspSyntax (the library JASP uses for its R syntax) and runs the analyses with jaspBase, and compare the
 results with surveytablemaker. They were run with jaspBase 0.20.7 and the JASP development sources of December 2026.
-The installer (`install/install_in_jasp.R`) was run with the R inside JASP 0.99.0 for Mac (R 4.5.2): it installed the
-module and its packages, without building anything, and the module loaded with JASP's own jaspBase.
+The installer (`install/install_in_jasp.R`) was run with the R inside JASP 0.99.0 for Mac (R 4.5.2): it made the
+module file with JASP's own tool (jaspModuleBundleManager), without building anything; the file was installed with the
+same function JASP's *Install Module* uses, and the module loaded from it.
 
 To run them:
 

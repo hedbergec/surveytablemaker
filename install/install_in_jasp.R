@@ -1,17 +1,18 @@
-# Installs the Survey Tables module for JASP, from inside JASP.
+# Makes the Survey Tables module for JASP, from inside JASP, as one file to install with + > Install Module.
 #
 # In JASP: click + (top right), turn on "R console", click the R button in the ribbon, paste this line, and press
 # Run code:
 #   source("https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/install/install_in_jasp.R")
 #
-# The module and the R packages it needs are installed by a separate copy of JASP's own R, into a folder of their own.
-# JASP's running session and everything else are not changed. No build tools are needed on Windows or a Mac: JASP already has jaspBase, and the other packages come
-# ready-built from CRAN.
+# A separate copy of JASP's own R downloads the module and the R packages it needs, ready-built for that R, and packs
+# them, with JASP's own jaspBase, into the file jaspSurveyTableMaker.JASPModule in your Documents folder. JASP's
+# running session is not changed, and no build tools are needed on Windows or a Mac. Installed with + > Install
+# Module, the module stays installed like any other JASP module.
 #
 # This software is provided "as is", without warranty of any kind (MIT license).
 
 local({
-  # ---- In JASP: run the installation in a separate copy of JASP's R, so that JASP's own session is not changed ----
+  # ---- In JASP: do the work in a separate copy of JASP's R, so that JASP's own session is not changed ----
   if (!nzchar(Sys.getenv("STM_JASP_INSTALL_CHILD"))) {
     installer <- Sys.getenv("JASP_INSTALLER",
                             "https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/install/install_in_jasp.R")
@@ -23,30 +24,37 @@ local({
       for (name in names(old)) if (is.na(old[[name]])) Sys.unsetenv(name) else do.call(Sys.setenv, as.list(old[name]))
     }, add = TRUE)
     Sys.setenv(STM_JASP_INSTALL_CHILD = "1", JASP_R_HOME = R.home(), R_HOME = R.home())
-    message("Installing the Survey Tables module. This takes a few minutes; JASP waits until it is done.")
+    message("Making the Survey Tables module. This takes a minute or two; JASP waits until it is done.")
     output <- suppressWarnings(system2(r, c("--vanilla", "-s", "-f", shQuote(script)), stdout = TRUE, stderr = TRUE))
     status <- attr(output, "status")
     cat(output, sep = "\n")
     if (!is.null(status) && status != 0) {
-      stop("The installation did not finish. The messages above say why.", call. = FALSE)
+      stop("The module was not made. The messages above say why.", call. = FALSE)
     }
     return(invisible(TRUE))
   }
 
-  # ---- In the separate R: install ----
+  # ---- In the separate R ----
   home <- if (.Platform$OS.type == "windows") Sys.getenv("USERPROFILE", path.expand("~")) else path.expand("~")
-  lib <- trimws(Sys.getenv("JASP_MODULE_LIBRARY", file.path(home, "jasp-survey-tables")))
+  documents <- if (dir.exists(file.path(home, "Documents"))) file.path(home, "Documents") else home
+  out_dir <- trimws(Sys.getenv("JASP_MODULE_OUTPUT", documents))
+  lib <- trimws(Sys.getenv("JASP_MODULE_LIBRARY", file.path(tempdir(), "packages")))
   dir.create(lib, recursive = TRUE, showWarnings = FALSE)
-  lib <- trimws(normalizePath(trimws(lib), winslash = "/"))      # no stray spaces: JASP would not find the folder
+  lib <- normalizePath(lib, winslash = "/")
   repos <- getOption("repos")
   if (is.null(repos) || !nzchar(repos["CRAN"]) || identical(unname(repos["CRAN"]), "@CRAN@")) {
     options(repos = c(CRAN = "https://cloud.r-project.org"))
   }
-  message("Installing with R ", getRversion(), " into ", lib, ".")
 
-  # The packages the module needs, built for this version of R, in the module's own folder
-  old_paths <- .libPaths()
-  on.exit(.libPaths(old_paths), add = TRUE)
+  # JASP's own module folders: next to its R on Windows, a few levels up in the Mac app, /app on Linux (Flatpak)
+  modules <- c(file.path(R.home(), "..", "..", "..", "..", "..", "Modules"), file.path(R.home(), "..", "Modules"),
+               "/app/Modules")
+  modules <- normalizePath(modules[dir.exists(modules)], winslash = "/")
+  if (length(modules) == 0) stop("JASP's modules were not found. Please run this line in JASP's R console.", call. = FALSE)
+  modules <- modules[1]
+
+  # ---- 1. The module and its packages, built for this R ----
+  message("Downloading the module and its packages for R ", getRversion(), ".")
   .libPaths(c(lib, .Library))
   if (!requireNamespace("remotes", lib.loc = lib, quietly = TRUE)) {
     utils::install.packages("remotes", lib = lib, quiet = TRUE)
@@ -54,60 +62,115 @@ local({
   remotes <- asNamespace("remotes")
   remotes$install_github("hedbergec/surveytablemaker", lib = lib, upgrade = "never", force = TRUE, quiet = TRUE)
 
-  # The module itself needs jaspBase only to be installed. JASP has its own, so it is not installed again.
-  jasp_base <- tryCatch(dirname(find.package("jaspBase", lib.loc = old_paths)), error = function(e) NULL)
-  if (is.null(jasp_base)) {
-    found <- Sys.glob(c(
-      file.path(R.home(), "..", "..", "..", "..", "..", "Modules", "module_libs", "*", "jaspBase"),  # Mac
-      file.path(R.home(), "..", "Modules", "module_libs", "*", "jaspBase"),                         # Windows
-      file.path(R.home(), "..", "Modules", "binary_pkgs", "*", "jaspBase"),
-      "/app/Modules/module_libs/*/jaspBase"                                                          # Linux (Flatpak)
-    ))
-    # Keep the library folder itself: in JASP, jaspBase there is a link that must not be followed
-    if (length(found) > 0) jasp_base <- normalizePath(dirname(found[1]))
-  }
-  if (is.null(jasp_base)) {
-    stop("jaspBase, which comes with JASP, was not found. Please run this line in JASP's R console.", call. = FALSE)
-  }
-  .libPaths(c(lib, jasp_base, .Library))
+  # jaspBase and the packages it needs come from JASP itself. JASP keeps them in module libraries (links to its
+  # packages; the links must not be followed) and, on Windows, in small libraries of their own.
+  found <- Sys.glob(file.path(modules, "module_libs", "*", "jaspBase"))
+  if (length(found) == 0) stop("jaspBase, which comes with JASP, was not found.", call. = FALSE)
+  jasp_libs <- unique(c(normalizePath(dirname(found[1]), winslash = "/"),
+                        Sys.glob(file.path(modules, "binary_pkgs", "*"))))
+  .libPaths(c(lib, jasp_libs, .Library))
   remotes$install_github("hedbergec/surveytablemaker", subdir = "jaspSurveyTableMaker", lib = lib,
                          upgrade = "never", force = TRUE, dependencies = FALSE, quiet = TRUE)
   if (!file.exists(file.path(lib, "jaspSurveyTableMaker", "DESCRIPTION"))) {
     stop("The module could not be installed. The messages above say why.", call. = FALSE)
   }
 
-  # The folder for JASP holds only what the module needs
-  unlink(file.path(lib, "remotes"), recursive = TRUE)
+  # ---- 2. Everything the module needs, in one folder ----
+  message("Packing the module.")
+  staging <- file.path(tempdir(), "bundle_staging", "jaspSurveyTableMaker")
+  unlink(staging, recursive = TRUE)
+  dir.create(staging, recursive = TRUE)
+  ours <- setdiff(list.files(lib), "remotes")
+  for (p in ours) file.copy(file.path(lib, p), staging, recursive = TRUE)
+  jasp_pkgs <- utils::installed.packages(lib.loc = jasp_libs)
+  jasp_pkgs <- jasp_pkgs[!duplicated(jasp_pkgs[, "Package"]), , drop = FALSE]
+  rownames(jasp_pkgs) <- jasp_pkgs[, "Package"]
+  need <- unique(c("jaspBase", unlist(tools::package_dependencies("jaspBase", db = jasp_pkgs,
+                                                                   which = c("Depends", "Imports", "LinkingTo"),
+                                                                   recursive = TRUE))))
+  need <- setdiff(intersect(need, rownames(jasp_pkgs)), c(rownames(utils::installed.packages(lib.loc = .Library)), ours))
+  for (p in need) {
+    source_dir <- normalizePath(file.path(jasp_pkgs[p, "LibPath"], p), winslash = "/")
+    dest <- file.path(staging, p)
+    dir.create(dest)
+    file.copy(list.files(source_dir, full.names = TRUE, all.files = TRUE, no.. = TRUE), dest, recursive = TRUE)
+  }
 
-  # Copy the folder to the clipboard, exactly, so that it can be pasted into JASP without typing
+  # ---- 3. The module file, made with JASP's own tool ----
+  manager <- file.path(modules, "Tools", "jaspModuleBundleManager_library")
+  if (!dir.exists(file.path(manager, "jaspModuleBundleManager"))) {
+    stop("JASP's tool for module files was not found in ", manager, ".", call. = FALSE)
+  }
+  .libPaths(c(manager, .libPaths()))
+  dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+  out_dir <- normalizePath(out_dir, winslash = "/")
+  bundle <- file.path(out_dir, "jaspSurveyTableMaker.JASPModule")
+  unlink(bundle)
+  suppressMessages(jaspModuleBundleManager::createJaspModuleBundle(staging, "jaspSurveyTableMaker", resultdir = out_dir,
+                                                                   packageAll = TRUE))
+  unlink(file.path(out_dir, "jaspSurveyTableMaker_manifest.json"))      # a copy the tool leaves next to the file
+  if (!file.exists(bundle)) stop("The module file was not made.", call. = FALSE)
+  # The file's name as the system writes it: C:\Users\... on Windows, /Users/... or /home/... elsewhere
+  windows <- .Platform$OS.type == "windows"
+  os <- if (windows) "windows" else if (Sys.info()[["sysname"]] == "Darwin") "mac" else "linux"
+  bundle <- trimws(normalizePath(bundle, winslash = if (windows) "\\" else "/"))
+
+  # Copy the file's name to the clipboard, so that it can be pasted in the dialog
   copied <- tryCatch({
-    if (.Platform$OS.type == "windows") {
-      utils::writeClipboard(lib)
-    } else if (Sys.info()[["sysname"]] == "Darwin") {
-      con <- pipe("pbcopy", "w"); cat(lib, file = con); close(con)
+    if (os == "windows") {
+      utils::writeClipboard(bundle)
+    } else if (os == "mac") {
+      con <- pipe("pbcopy", "w"); cat(bundle, file = con); close(con)
     } else if (nzchar(Sys.which("wl-copy"))) {
-      system2("wl-copy", shQuote(lib))
+      system2("wl-copy", shQuote(bundle))
     } else if (nzchar(Sys.which("xclip"))) {
-      con <- pipe("xclip -selection clipboard", "w"); cat(lib, file = con); close(con)
+      con <- pipe("xclip -selection clipboard", "w"); cat(bundle, file = con); close(con)
     } else {
       stop("no clipboard")
     }
     TRUE
   }, error = function(e) FALSE)
 
-  cat(
-    "\nDone. Now add the module to JASP:\n",
-    "  1. Open the menu (three lines, top left) > Preferences > Advanced.\n",
-    "  2. Tick 'Developer mode', and under Development module tick 'Enable renv mode'\n",
-    "     (it loads the module from a folder of installed packages, which is what this made).\n",
-    "  3. Set the library folder to this folder",
-    if (copied) " (it is already copied: just paste it)", ":\n\n",
-    lib, "\n\n",                                 # at the start of its own line, so a whole-line copy is exact
-    "     Paste it with nothing before or after it, not even a space.\n",
-    "     Set the module name to:  jaspSurveyTableMaker\n",
-    "  4. Click + (top right) > Install Developer Module.\n\n",
-    "If you update JASP, run this line again: a new JASP can come with a new version of R.\n",
-    sep = ""                                     # nothing printed next to the folder, not even a space
+  # How to give a file's name in the dialog that Install Module opens
+  choose_file <- switch(os,
+    windows = c("     In the window that opens, click in the 'File name' box at the bottom, paste the file's name",
+                "     (Ctrl+V), and click Open."),
+    mac     = c("     In the window that opens, press Cmd+Shift+G, paste the file's name (Cmd+V), press Return,",
+                "     and click Open."),
+    linux   = c("     In the window that opens, press Ctrl+L, paste the file's name (Ctrl+V), and click Open.")
   )
-  invisible(lib)
+  paste_hint <- if (copied) "Its name is already copied, so you can paste it." else "Copy its name from the line above."
+  old_folder <- file.path(home, "jasp-survey-tables")
+
+  lines <- c(
+    "",
+    "Done. The Survey Tables module for JASP is in this file:",
+    "",
+    bundle,                                      # alone on its line, at the start, so a whole-line copy is exact
+    "",
+    paste(" ", paste_hint),
+    "",
+    "To install it in JASP:",
+    "  1. If you used Survey Tables as a developer module before, turn developer mode off: open the menu",
+    "     (three lines, top left) > Preferences > Advanced, and untick 'Developer mode'.",
+    "  2. Click the + at the top right of JASP, and choose 'Install Module'.",
+    choose_file,
+    "  3. A 'Survey Tables' button appears in the ribbon. It stays installed when you close JASP.",
+    "",
+    "To update the module, or after you update JASP (a new JASP can come with a new version of R), run this line",
+    "again and install the new file.",
+    if (os == "linux") {
+      c("",
+        "JASP from Flathub runs in a sandbox. If it cannot see the file, run this in a terminal and restart JASP:",
+        "  flatpak override --user --filesystem=home org.jaspstats.JASP")
+    },
+    if (dir.exists(old_folder)) {
+      c("",
+        "The folder below was only for the developer module. You can delete it once the module is installed:",
+        normalizePath(old_folder, winslash = if (windows) "\\" else "/"))
+    },
+    ""
+  )
+  cat(lines, sep = "\n")
+  invisible(bundle)
 })

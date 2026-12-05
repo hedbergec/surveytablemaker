@@ -2,9 +2,9 @@
 # on Linux. Run it in R with this one line:
 #   source("https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/install/install_linux.R")
 #
-# JASP runs modules with its own copy of R, which can be a different version from yours. So the JASP module is
-# installed with JASP's own R, into a folder of its own, by install_in_jasp.R. You can also paste that one line into
-# JASP's R console yourself (see the README).
+# JASP runs modules with its own copy of R, which can be a different version from yours. So the JASP module is made
+# with JASP's own R, by install_in_jasp.R, as one file to install with + > Install Module in JASP. You can also paste
+# that one line into JASP's R console yourself (see the README).
 #
 # This software is provided "as is", without warranty of any kind (MIT license).
 
