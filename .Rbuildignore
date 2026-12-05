@@ -7,3 +7,5 @@
 ^LICENSE\.md$
 ^tests/testthat/_problems$
 ^jaspSurveyTableMaker$
+^install$
+^tutorial$

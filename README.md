@@ -23,18 +23,24 @@ result, in code, in a point-and-click app, or in [JASP](https://jasp-stats.org).
 ## Install
 
 1. Install [R](https://cran.r-project.org) (version 4.1 or later).
-2. Open R and run these two lines:
+2. Open R and run the line for your computer:
 
-   ```r
-   install.packages("remotes")
-   remotes::install_github("hedbergec/surveytablemaker")
-   ```
+| Your computer | Run this one line in R |
+|---|---|
+| Windows | `source("https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/install/install_windows.R")` |
+| Mac | `source("https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/install/install_mac.R")` |
+| Linux | `source("https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/install/install_linux.R")` |
 
-3. To update later, run the second line again.
+   The script asks what to install: the R package and its app, or those and the module for JASP. Choose the first if
+   you will not use JASP.
+3. To update later, run the same line again.
 
-If R asks whether to update other packages, you can choose "None". If the installation stops with an error about
-build tools, install [Rtools](https://cran.r-project.org/bin/windows/Rtools/) on Windows, or run
-`xcode-select --install` in the Terminal on a Mac, and try again.
+If you would rather type the commands yourself, the R package alone needs only:
+
+```r
+install.packages("remotes")
+remotes::install_github("hedbergec/surveytablemaker")
+```
 
 ## Use the app
 
@@ -49,6 +55,9 @@ report_survey_estimation()
 3. **Table.** Define rows, columns and what to estimate. Press *Make table*.
 4. **Any survey function.** Run `svyglm()`, `svychisq()` or any other function of the survey package.
 5. **Saved tables.** Add or subtract two tables from independent samples.
+
+New to the app? The [step-by-step example](tutorial/README.md), with pictures, makes a first table from the
+example data.
 
 Every result can be saved as an Excel file with the R script that makes it again. The app runs on your own
 computer, and your data stay there.
@@ -127,22 +136,33 @@ that uses the result, such as `regTermTest()` or `svycontrast()`.
 
 The same features are available in [JASP](https://jasp-stats.org) as a module called **Survey Tables**.
 
-1. Install [JASP](https://jasp-stats.org/download/) and [R](https://cran.r-project.org) (version 4.1 or later).
-2. Open R and run this one line. It installs everything and then shows the folder to use in JASP:
+1. Install JASP and R.
 
-   ```r
-   source("https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/jaspSurveyTableMaker/install.R")
-   ```
+   **Get JASP** (free) from <https://jasp-stats.org/download/>:
 
-   Copy the folder it prints. (If it stops with a message about build tools, install
-   [Rtools](https://cran.r-project.org/bin/windows/Rtools/) on Windows, or run `xcode-select --install` in the Terminal
-   on a Mac, and run the line again.)
+   * Windows: the Windows installer on that page.
+   * Mac: the macOS download on that page (choose Apple silicon or Intel to match your Mac).
+   * Linux: JASP from Flathub, <https://flathub.org/apps/org.jaspstats.JASP>.
+
+   Get R (version 4.1 or later) from <https://cran.r-project.org>.
+2. Open R and run the line for your computer, and choose the JASP module when asked:
+
+| Your computer | Run this one line in R |
+|---|---|
+| Windows | `source("https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/install/install_windows.R")` |
+| Mac | `source("https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/install/install_mac.R")` |
+| Linux | `source("https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/install/install_linux.R")` |
+
+   The JASP module needs tools that build R packages. The script checks for them and says what to do if they are
+   missing: [Rtools](https://cran.r-project.org/bin/windows/Rtools/) on Windows, Apple's command line tools on a Mac
+   (it opens the installer), or a C++ compiler and some system libraries on Linux (it prints the command). At the end
+   it prints a folder. Copy it.
 3. In JASP, open the menu (the three lines at the top left) and go to *Preferences > Advanced*. Tick
    *Developer mode*, paste the folder into *Development module*, and type `jaspSurveyTableMaker` as the module name.
 4. Click the **+** at the top right of JASP and choose *Install Developer Module*. A **Survey Tables** button
    appears.
 
-To update, run the line in step 2 again, then click the refresh button next to the module in JASP's **+** menu.
+To update, run the same line again, then click the refresh button next to the module in JASP's **+** menu.
 More about the module is in its [README](jaspSurveyTableMaker/README.md).
 
 ## Good to know

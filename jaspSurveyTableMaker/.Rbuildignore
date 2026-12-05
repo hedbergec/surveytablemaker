@@ -3,4 +3,3 @@
 ^renv$
 ^renv\.lock$
 ^LICENSE\.md$
-^install\.R$
