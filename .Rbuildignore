@@ -6,3 +6,4 @@
 ^\.DS_Store$
 ^LICENSE\.md$
 ^tests/testthat/_problems$
+^jaspSurveyTableMaker$

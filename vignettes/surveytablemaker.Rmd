@@ -11,200 +11,251 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-This guide makes a table step by step, first in the app and then in code. Every example uses **made-up data** that comes with the package.
-The example data have the variable names and codes of the 2024 files, so the code works on the real files, but the numbers mean nothing.
+This guide goes from a data file to finished results: create variables, keep records, describe the sample design,
+make tables, run other survey functions, and save everything with a script that makes it again. Every example uses
+**made-up data** that comes with the package. The example data have the variable names and codes of real survey files,
+so the code works on real files, but the numbers mean nothing.
 
 ```{r, message = FALSE}
 library(surveytablemaker)
 ```
 
-# The app
+# The app and JASP
+
+Everything in this guide can also be done without code:
 
 ```{r, eval = FALSE}
 report_survey_estimation()
 ```
 
-**1. Data.** Choose *Example: made-up ACS data* and press **Load data**. For a real file, choose its kind and type its path. The
-weights are set for you for American Community Survey (ACS) and Current Population Survey (CPS) files.
-
-**2. Table.** Choose the template *Arizona Academic Attainment (ACS)*, or fill in the boxes yourself:
-
-* the *Rows* box defines row variables, such as `County = az_puma_group(PUMA, YEAR, "County")`;
-* the *Columns* box defines column variables, such as `AgeGroup = if_else(AGEP < 45, "25 to 44", "45 to 64")`;
-* the *What to estimate* box defines analysis variables, such as `Degree = as.numeric(SCHL >= 20)`;
-* *Include only records where* says who is in the table, such as `AGEP >= 25 & AGEP <= 64`.
-
-Press **Check variables** to see how many records are in each group, then **Make table**.
-
-**3. Save.** Press **Save Excel file and R script**. The *R script* tab shows the script.
-
-The rest of this guide does the same in code.
+The app has one tab for each step: *Data*, *Prepare*, *Table*, *Any survey function* and *Saved tables*. Each
+result has an *R script* tab with the code that makes it again, which is the code shown in this guide. The JASP module
+in the source repository, `jaspSurveyTableMaker`, has the same steps.
 
 # Read the data
 
 ```{r}
-# With a real file:  acs <- read_acs_pums("path/to/psam_p04.csv")
 acs <- acs_example
 dim(acs)
+table(acs$YEAR, acs$STATE)
 ```
 
-Several ACS years can be read together, by giving `read_acs_pums()` several files. Each year is then estimated as its own sample.
+With real files, use `read_acs_pums()` for ACS PUMS person files (several years can be read together),
+`read_cps_ipums()` for IPUMS CPS extracts, and `read_survey_file()` for `.csv`, `.tsv`, `.rds`, `.sav`, `.dta`,
+`.sas7bdat` and `.xlsx` files. Each records how the data were read, so that scripts can read them again.
 
-# Define variables with mutate statements
+# Create variables
 
-A statement is a name, `=`, and how to compute it.
+Survey files store answers as codes. A mutate statement is a name, `=`, and how to compute the new variable from
+variables already in the data. The codes of the example data are in `?acs_example`.
 
 ```{r}
 acs <- apply_mutate(acs, "
-  County   = az_puma_group(PUMA, YEAR, 'County'),
-  AgeGroup = if_else(AGEP < 45, '25 to 44', '45 to 64'),
-  RaceEth  = factor(
+  # State names from the FIPS codes
+  State = factor(STATE, levels = c(4, 6, 8, 32, 35, 49),
+                 labels = c('Arizona', 'California', 'Colorado', 'Nevada', 'New Mexico', 'Utah')),
+
+  # Race and ethnicity from two questions. Hispanic people can be of any race, so Hispanic
+  # origin comes first. HISP: 1 not Hispanic, 2 to 24 an origin. RAC1P: 1 White, 2 Black.
+  RaceEth = factor(
     case_when(
-      HISP > 1            ~ 'Hispanic',
-      RAC1P == 1          ~ 'White',
-      RAC1P == 2          ~ 'Black',
-      RAC1P %in% 3:5      ~ 'Native American',
-      RAC1P %in% 6:7      ~ 'Asian',
-      RAC1P %in% 8:9      ~ 'Other'
+      HISP > 1   ~ 'Hispanic',
+      RAC1P == 1 ~ 'White',
+      RAC1P == 2 ~ 'Black',
+      TRUE       ~ 'Another group'
     ),
-    levels = c('White', 'Hispanic', 'Black', 'Native American', 'Asian', 'Other')
+    levels = c('White', 'Hispanic', 'Black', 'Another group')
   ),
-  Degree   = as.numeric(SCHL >= 20)
+
+  Sex = factor(if_else(SEX == 1, 'Male', 'Female'), levels = c('Male', 'Female')),
+
+  AgeGroup = case_when(
+    AGEP < 35 ~ '25 to 34',
+    AGEP < 50 ~ '35 to 49',
+    TRUE      ~ '50 to 64'
+  ),
+
+  # SCHL 20 associate degree, 21 bachelor's, 22 to 24 graduate degrees; missing under age 3
+  Degree = as.numeric(SCHL >= 20)
 ")
-table(acs$RaceEth)
 ```
 
-`factor()` with `levels` sets the order of the groups in the table. Without it they are in alphabetical order. You can also use `dplyr::mutate()` directly,
-but then the script saved later does not know about that step.
-
-# Make a table
+Check each new variable against the codes it was made from. A code in the wrong group, or a code left missing, shows
+up here:
 
 ```{r}
-degree <- estimate_table(
-  acs,
-  rows      = "County",
-  cols      = c("RaceEth", "AgeGroup"),
-  statistic = "mean",
-  variable  = "Degree",
-  design    = design_acs(),
-  filter    = "AGEP >= 25 & AGEP <= 64",
-  row_total = "Arizona Total"
-)
-knitr::kable(as_grid(degree), digits = 3, caption = "Made-up data: proportion with a degree")
-knitr::kable(as_grid(degree, "se"), digits = 3, caption = "Made-up data: standard errors")
+check_variables(acs, "RaceEth", by = "YEAR")
+table(HISP = acs$HISP > 1, RaceEth = acs$RaceEth, useNA = "ifany")
 ```
 
-`Degree` is 0 or 1, so its mean is a proportion. Several column variables are put side by side.
+# Keep records and variables
 
-The result has one row for each cell, with everything you need to judge it:
+`apply_subset()` drops records and variables. Use it for whole parts of the sample that you do not need, such as
+other states. To estimate for a subgroup, such as adults 25 to 64, use the `filter` of the estimate instead (below),
+which keeps the whole design.
 
 ```{r}
-knitr::kable(head(as.data.frame(degree)[, c("row", "col", "estimate", "se", "rse", "moe", "N", "weighted_N", "flag_rse", "flag_small_n")]), digits = 3)
+west <- apply_subset(acs, filter = "STATE %in% c(4, 6, 32)")
+nrow(west)
 ```
 
-* `N` is the number of survey records, and `weighted_N` the number of people they represent.
-* `rse` is the relative standard error (`se / estimate`), and `moe` is the 90% margin of error.
-* The flags are reasons to look closer. The package never removes a cell.
-
-# Other statistics
+A prepared data set can be saved as a CSV file, for example to open it in another program. The script saved next to
+it reads the original file and repeats every step:
 
 ```{r}
-# Share in each category
-work <- estimate_table(acs, cols = "AgeGroup", statistic = "percent", variable = "ESR",
-                       filter = "AGEP >= 25 & AGEP <= 64")
-unique(work$variable)
-as_grid(work, variable = "ESR: 1")
-
-# Median income
-as_grid(estimate_table(acs, rows = "RaceEth", statistic = "median", variable = "PINCP", filter = "AGEP >= 25 & AGEP <= 64"))
-
-# Number of people
-as_grid(estimate_table(acs, rows = "RaceEth", statistic = "count"), "se")
-```
-
-# The survey package underneath
-
-`estimate_table()` makes a design object with `as_survey_design()` and runs `survey::svyby()`. You can do the same to check a number,
-or to use any other function in the survey package:
-
-```{r}
-des <- as_survey_design(acs, design_acs())
-survey::svymean(~Degree, subset(des, AGEP >= 25 & AGEP <= 64))
-as.data.frame(degree)[degree$row == "Arizona Total" & degree$col == "Total", c("estimate", "se")]
-```
-
-It also takes a design object you made yourself, and any function that works with `svyby()`:
-
-```{r, message = FALSE}
-library(survey)
-data(api)
-schools <- svydesign(id = ~dnum, weights = ~pw, data = apiclus1, fpc = ~fpc)
-as_grid(estimate_table(schools, rows = "stype", statistic = "mean", variable = "api00"))
-as_grid(estimate_table(schools, rows = "stype", statistic = svyvar, variable = "api00"))
-```
-
-# CPS basic monthly files
-
-These files have no replicate weights. `design_cps_gvf()` uses the Bureau of Labor Statistics formula, with the number of months in
-the data. `N` counts person-months, and `weighted_N` is a monthly average.
-
-```{r}
-# With a real file:  cps <- read_cps_ipums("path/to/cps_00012.dat", ddi = "path/to/cps_00012.xml", state = 4)
-certificate <- estimate_table(
-  cps_example,
-  rows      = "County",
-  statistic = "mean",
-  variable  = "CertNoDegree",
-  design    = design_cps_gvf(),
-  filter    = "AGE >= 25 & AGE <= 64",
-  row_total = "Arizona Total",
-  mutate    = "
-    County = case_when(
-      COUNTY == 4013 ~ 'Maricopa', COUNTY == 4019 ~ 'Pima',    COUNTY == 4021 ~ 'Pinal',
-      COUNTY == 4025 ~ 'Yavapai',  COUNTY == 4027 ~ 'Yuma',    TRUE           ~ 'Other Counties'
-    ),
-    NoDegree     = EDUC < 91 | (EDUC >= 100 & EDUC <= 110) | (EDUC >= 120 & EDUC <= 122),
-    CertNoDegree = as.numeric((PROFCERT + STATECERT) %in% 3:4 & NoDegree)
-  "
-)
-knitr::kable(as_grid(certificate), digits = 3)
-```
-
-# Add two tables from different surveys
-
-Postsecondary attainment is the share with a degree (ACS) plus the share with a certificate and no degree (CPS). The standard error is
-$\sqrt{SE_{ACS}^2 + SE_{CPS}^2}$, because the samples are independent.
-
-```{r}
-postsecondary <- add_estimates(degree, certificate, label = "Degree or certificate")
-knitr::kable(as_grid(postsecondary), digits = 3)
-```
-
-# Save the table and its script
-
-`write_estimates()` saves an Excel workbook and an R script with the same name.
-
-```{r}
-folder <- tempfile()
-dir.create(folder)
-files <- write_estimates(postsecondary, file.path(folder, "postsecondary.xlsx"), title = "Made-up data: postsecondary attainment")
+files <- write_survey_file(west, file.path(tempdir(), "west.csv"), overwrite = TRUE)
 basename(files)
 ```
 
-Run the script to make the table again, on another computer or next year. It has the data files, every statement, and the
-settings:
+# Describe the sample design
+
+The design says how the standard errors are computed. Look up the right settings in your survey's documentation, for
+each year you use.
 
 ```{r}
-cat(readLines(files[2]), sep = "\n")
+design_acs()                                         # ACS PUMS: 80 replicate weights
+design_taylor("WTFINL", psu = "CPSID")               # clusters (households) and a weight
+design_taylor("pw", strata = "stype", fpc = "fpc")   # strata and finite population corrections
+design_replicate("FINALWT", "REPWT[0-9]+", type = "JK1")
+```
+
+`design_taylor()` also takes several stages of clusters, probabilities instead of weights, and `lonely_psu` for
+strata with one cluster. `as_survey_design()` turns a description and the data into a design object of the survey
+package, for use with any of its functions.
+
+# Make a table
+
+A table puts row groups against column groups. Several row variables are stacked as blocks of rows, and several column
+variables as blocks of columns, with a total row and a total column. Each value of `year` is a separate sample, with
+its own design.
+
+```{r}
+x <- estimate_table(
+  west,
+  rows      = c("State", "AgeGroup"),
+  cols      = c("RaceEth", "Sex"),
+  statistic = "mean",
+  variable  = "Degree",
+  design    = design_acs(),
+  year      = "YEAR",
+  filter    = "AGEP >= 25 & AGEP <= 64",
+  row_total = "All three states"
+)
+x
+```
+
+`as_grid()` shows any value of the cells: `"se"`, `"ci_lower"`, `"ci_upper"`, `"rse"`, `"moe"`, `"deff"`, `"N"`,
+`"weighted_N"`, and `"N_clusters"` for designs with clusters.
+
+```{r}
+as_grid(x, "se")
+as_grid(x, "N", year = 2023)
+```
+
+Every cell is also a row of the result, with its flags. Nothing is hidden: the flags mark a relative standard error of
+0.25 or more, a proportion of 2% or less or 98% or more, a standard error of zero, and fewer than 30 records.
+
+```{r}
+head(as.data.frame(x)[, c("year", "row", "col", "estimate", "se", "ci_lower", "ci_upper", "deff", "N", "flag_rse")])
+```
+
+## Other statistics
+
+```{r}
+# Share in each category of school enrollment (SCH 1 not enrolled, 2 public, 3 private)
+as_grid(estimate_table(west, rows = "State", statistic = "percent", variable = "SCH", design = design_acs(),
+                       year = "YEAR", filter = "AGEP >= 18 & AGEP <= 24"))
+
+# Median income, and the number of people
+as_grid(estimate_table(west, rows = "State", statistic = "median", variable = "PINCP", design = design_acs(),
+                       year = "YEAR", filter = "AGEP >= 25"))
+as_grid(estimate_table(west, rows = "State", statistic = "count", design = design_acs(), year = "YEAR"))
+
+# Any function that works with svyby(): a proportion with a Korn and Graubard interval
+p <- estimate_table(west, rows = "State", statistic = "svyciprop", method = "beta", variable = "Degree",
+                    design = design_acs(), year = "YEAR", filter = "AGEP >= 25 & AGEP <= 64")
+as_grid(p, "ci_lower")
+```
+
+## Designs with clusters and strata
+
+The CPS example has households interviewed in several months. With households as clusters, each cell also counts its
+clusters:
+
+```{r}
+cps <- apply_mutate(cps_example, "Certificate = as.numeric(PROFCERT == 2)")
+y <- estimate_table(cps, cols = "SEX", statistic = "mean", variable = "Certificate",
+                    design = design_taylor("WTFINL", psu = "CPSID"), filter = "AGE >= 25 & AGE <= 64")
+as_grid(y)
+as_grid(y, "N_clusters")
+```
+
+# Run any function of the survey package
+
+`estimate_survey()` prepares the data and the design in the same way and runs any function of the survey package.
+`then` runs code on the result, which is called `fit`.
+
+```{r}
+model <- estimate_survey(
+  west, fun = "svyglm", formula = Degree ~ Sex + RaceEth + AGEP, family = quasibinomial(),
+  design = design_acs(), filter = "AGEP >= 25 & AGEP <= 64 & YEAR == 2024",
+  then = "regTermTest(fit, ~RaceEth)"
+)
+model
+```
+
+`model$output` has what the survey package prints, and `model$fits` the objects it returns. Tests and other functions
+work the same way:
+
+```{r}
+estimate_survey(west, fun = "svychisq", formula = ~Sex + SCH, design = design_acs(), filter = "YEAR == 2024")
+estimate_survey(west, fun = "svyquantile", formula = ~PINCP, quantiles = c(0.25, 0.5, 0.75), na.rm = TRUE,
+                design = design_acs(), year = "YEAR", filter = "AGEP >= 25")$results
+```
+
+# Add or subtract tables from independent samples
+
+Two years of a survey are independent samples, so the change between them is a difference of two tables, with the
+standard error of the difference:
+
+```{r}
+make <- function(yr) {
+  estimate_table(west, rows = "State", statistic = "mean", variable = "Degree", design = design_acs(),
+                 filter = paste("AGEP >= 25 & AGEP <= 64 & YEAR ==", yr))
+}
+change <- add_estimates(make(2024), make(2023), label = "Change from 2023 to 2024", operation = "difference")
+as_grid(change)
+as_grid(change, "se")
+```
+
+Tables from two different surveys can be added in the same way. Tables from the same sample are not independent; for
+them, make one variable that combines both, in one table.
+
+# Save the results and the script
+
+`write_estimates()` saves an Excel workbook with a block for each value of the cells, a sheet with every cell and its
+flags, and the script. The script is also saved next to the workbook:
+
+```{r}
+files <- write_estimates(x, file.path(tempdir(), "degrees.xlsx"), title = "Made-up data", overwrite = TRUE)
+basename(files)
+```
+
+The script reads the data, repeats every step with the comments that were typed, describes the design, and makes the
+same table:
+
+```{r, comment = ""}
+cat(table_script(x), sep = "\n")
 ```
 
 # Common messages
 
 | Message | What to do |
 |---|---|
-| `These statements are not valid R code` | Look for a missing comma, quote or parenthesis |
-| `Could not create X: object 'Y' not found` | `Y` is misspelled, or is defined after `X` |
-| `Y is not a number` | Use `statistic = "percent"`, or make a 0/1 variable |
-| `The design needs variables that are not in the data` | The design does not fit the file. Choose another design |
-| `The column positions of this extract are not known` | Give the DDI file (`.xml`) that IPUMS provides with the extract |
-| `There is no population total for 2026` | Add the year: see `?cps_npop` |
+| Give a design | Add `design =`, such as `design_acs()` or `design_taylor("weight")` |
+| The data have several values of YEAR | Give `year = "YEAR"` if each year is a separate sample |
+| Not in the data | Check the spelling, or create the variable with a mutate statement |
+| is not a number | Use `statistic = "percent"`, or make a 0/1 variable |
+| has more than 50 different values | Group the values with a mutate statement first |
+| Stratum has only one PSU | Choose `lonely_psu` in `design_taylor()`, if your survey's documentation says how |
+| The filter leaves no records | Check the condition, such as `==` for equal |

@@ -1,18 +1,19 @@
 Package: surveytablemaker
-Title: Make Tables of Survey Estimates and Standard Errors with a 'shiny' App
-Version: 0.1.0
+Title: A Wrapper for the 'survey' Package with Tables, an App and Reproducible Scripts
+Version: 0.2.0
 Authors@R:
-    person("Hedberg", role = c("aut", "cre"), email = "maintainer@example.com")
-Description: Makes tables from survey microdata by wrapping the 'survey' package.
-    Row, column and analysis variables are defined with 'dplyr' mutate()
-    statements, either in a 'shiny' app opened with report_survey_estimation() or
-    in code. Every cell comes with its standard error, relative standard error,
-    margin of error, unweighted N and weighted N. Ready-made settings cover
-    American Community Survey Public Use Microdata Sample files (successive
-    difference replicate weights) and Current Population Survey basic monthly
-    files (Bureau of Labor Statistics generalized variance function). Any design
-    made with the 'survey' package can also be used. Includes the geography
-    crosswalk and recodes for Arizona educational attainment tables.
+    person("Hedberg", role = c("aut", "cre"), email = "hedbergec@gmail.com")
+Description: Wraps the 'survey' package from reading a file to a finished result.
+    Variables are created with 'dplyr' mutate() statements, records are kept or
+    dropped with conditions, and the sample design is described once: strata,
+    clusters, finite population corrections, or replicate weights of any kind.
+    Tables of estimates put row groups against column groups, for several years,
+    with standard errors, confidence intervals, design effects, unweighted N and
+    weighted N in every cell. Any other function of the 'survey' package, such as
+    regression models and tests, can be run the same way. Every result comes with
+    an R script, with comments, that makes it again. All of this can be done in
+    code or in a 'shiny' app opened with report_survey_estimation(); a 'JASP'
+    module in the source repository does the same inside 'JASP'.
 License: MIT + file LICENSE
 Encoding: UTF-8
 LazyData: true
@@ -38,7 +39,8 @@ Suggests:
     knitr,
     readxl,
     rmarkdown,
-    testthat (>= 3.0.0)
+    testthat (>= 3.0.0),
+    withr
 VignetteBuilder: knitr
 Config/testthat/edition: 3
 Roxygen: list(markdown = TRUE)

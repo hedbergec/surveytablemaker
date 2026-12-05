@@ -8,19 +8,22 @@ estimate_table(
   data,
   rows = NULL,
   cols = NULL,
-  statistic = c("mean", "percent", "total", "count", "median", "quantile", "ratio"),
+  statistic = c("mean", "percent", "total", "count", "row_proportion", "col_proportion",
+    "row_percent", "col_percent", "median", "quantile", "ratio", "variance"),
   variable = NULL,
+  ...,
+  args = NULL,
   denominator = NULL,
-  design = design_acs(),
+  design = NULL,
   filter = NULL,
   mutate = NULL,
-  year = "YEAR",
+  year = NULL,
   row_total = "Total",
   col_total = "Total",
   prob = 0.5,
-  conf_level = 0.9,
-  progress = NULL,
-  ...
+  conf_level = 0.95,
+  ci_method = "wald",
+  progress = NULL
 )
 }
 \arguments{
@@ -30,39 +33,45 @@ estimate_table(
 \item{rows, cols}{Names of the variables that define the rows and columns. Several variables
 are stacked: each gets its own block of rows or columns.}
 
-\item{statistic}{One of the statistics below, or a function.}
+\item{statistic}{One of the statistics below, or a function of the 'survey' package or its name.}
 
 \item{variable}{Names of the variables to analyze. Each gets its own table.}
 
+\item{...}{Other arguments for \code{statistic} when it is a function, such as \code{method = "beta"} for
+\code{\link[survey:svyciprop]{survey::svyciprop()}}.}
+
+\item{args}{The same as \code{...}, typed as text, such as \code{"method = 'beta'"}.}
+
 \item{denominator}{Name of the denominator variable for \code{"ratio"}.}
 
-\item{design}{A description such as \code{\link[=design_acs]{design_acs()}}. Not used when \code{data} is a design object.}
+\item{design}{A description such as \code{\link[=design_taylor]{design_taylor()}} or \code{\link[=design_replicate]{design_replicate()}}. Not used when \code{data} is a design
+object.}
 
-\item{filter}{Condition that selects the records to include, as text, such as
+\item{filter}{Condition that selects the records to estimate for, as text, such as
 \code{"AGEP >= 25 & AGEP <= 64"}. The design is made first and then subset, so the sample design stays whole.}
 
 \item{mutate}{Mutate statements as text, applied first. See \code{\link[=apply_mutate]{apply_mutate()}}.}
 
-\item{year}{Name of the survey year variable, or \code{NULL} for none. When \code{data} is a data
-frame, each year is treated as a separate sample with its own design.}
+\item{year}{Name of a variable whose values are separate samples, such as the survey year, or \code{NULL}.}
 
 \item{row_total, col_total}{Labels for a row and a column with everyone, or \code{NULL} for none.}
 
 \item{prob}{Quantile to estimate when \code{statistic = "quantile"}.}
 
-\item{conf_level}{Confidence level for the margin of error. Census and BLS use 90 percent.}
+\item{conf_level}{Confidence level of the intervals and the margin of error. The Census Bureau publishes
+90 percent margins of error.}
+
+\item{ci_method}{\code{"wald"}, or a method of \code{\link[survey:svyciprop]{survey::svyciprop()}} for intervals of proportions.}
 
 \item{progress}{Optional function called with a fraction and a message as the work proceeds.}
-
-\item{...}{Passed to the 'survey' function when \code{statistic} is a function.}
 }
 \value{
 A data frame of class \code{survey_estimates} with one row per cell.
 }
 \description{
 Runs \code{\link[survey:svyby]{survey::svyby()}} for every combination of a row variable, a column variable and a year,
-and collects the results in one data frame. Every cell comes with its standard error,
-relative standard error, margin of error, unweighted N, weighted N and information-only
+and collects the results in one data frame. Every cell comes with its standard error, confidence interval,
+relative standard error, margin of error, design effect, unweighted N, weighted N and information-only
 flags. No cells are suppressed.
 }
 \section{Statistics}{
@@ -72,20 +81,45 @@ flags. No cells are suppressed.
    \code{"percent"} \tab Share in each category of a categorical variable \tab \code{\link[survey:svymean]{survey::svymean()}} \cr
    \code{"total"} \tab Weighted sum \tab \code{\link[survey:svytotal]{survey::svytotal()}} \cr
    \code{"count"} \tab Number of people: the sum of the weights. No variable is needed \tab \code{\link[survey:svytotal]{survey::svytotal()}} \cr
+   \code{"row_proportion"}, \code{"row_percent"} \tab Share of the row group that is in the column group: each row adds to 1 (or 100) within each block of columns. No variable is needed \tab \code{\link[survey:svymean]{survey::svymean()}} \cr
+   \code{"col_proportion"}, \code{"col_percent"} \tab Share of the column group that is in the row group: each column adds to 1 (or 100) within each block of rows. No variable is needed \tab \code{\link[survey:svymean]{survey::svymean()}} \cr
    \code{"median"}, \code{"quantile"} \tab Quantile of the weighted distribution, \code{qrule = "math"} \tab \code{\link[survey:svyquantile]{survey::svyquantile()}} \cr
    \code{"ratio"} \tab Weighted sum of \code{variable} divided by weighted sum of \code{denominator} \tab \code{\link[survey:svyratio]{survey::svyratio()}} \cr
-   a function \tab Whatever it estimates \tab Any function that works with \code{\link[survey:svyby]{survey::svyby()}}, such as \code{\link[survey:svyvar]{survey::svyvar()}} \cr
+   \code{"variance"} \tab Population variance \tab \code{\link[survey:svyvar]{survey::svyvar()}} \cr
+   a function, or its name \tab Whatever it estimates, one number per cell \tab Any function that works with \code{\link[survey:svyby]{survey::svyby()}}, such as \code{\link[survey:svyciprop]{survey::svyciprop()}} or \code{\link[survey:svyvar]{survey::svyvar()}}; its other arguments go in \code{...} or \code{args} \cr
 }
 
 
-With replicate weights, the standard error of a quantile comes from computing the quantile with each replicate weight
-(\code{interval.type = "quantile"}).
+With replicate weights, the standard error of a quantile comes from computing the quantile with each replicate
+weight (\code{interval.type = "quantile"}).
+}
+
+\section{Row and column proportions}{
+
+A row proportion is the weighted share of a row group's members that are in a column group, estimated as a
+subgroup (domain) of the whole design, with its standard error. In the total column it is 1, and the total row
+has the shares of everyone. Column proportions are the same with rows and columns switched. Records missing the row
+or the column variable are left out of that block. The percent versions are the proportions, standard errors and
+intervals times 100. A share of zero is an estimate, so such cells are shown with N = 0.
+}
+
+\section{Confidence intervals}{
+
+Intervals are the estimate plus and minus the margin of error, as \code{\link[stats:confint]{stats::confint()}} gives them for the 'survey'
+package. For proportions, \code{ci_method} can instead name a method of \code{\link[survey:svyciprop]{survey::svyciprop()}}, such as \code{"logit"} or
+\code{"beta"}, which keep the interval between 0 and 1.
 }
 
 \section{Missing values}{
 
 Records with a missing value in the analysis variable are left out of the cell and its N.
 Records with a missing row or column group are left out of that variable's cells, but stay in the total.
+}
+
+\section{Several years or samples}{
+
+When \code{year} names a variable, each of its values is a separate sample: each gets its own design and its own
+cells. Use it for files of several years stacked together.
 }
 
 \section{Flags}{
@@ -96,19 +130,34 @@ standard error of zero, and fewer than 30 records.
 }
 
 \examples{
-# acs_example is made-up data in the layout of the 2024 ACS PUMS person file
+# acs_example is made-up data in the layout of the ACS PUMS person file.
+# The mutate statements turn its raw codes into the rows, columns and statistic.
 x <- estimate_table(
   acs_example,
-  rows      = "Sex",
-  cols      = "AgeGroup",
+  rows      = "State",
+  cols      = c("RaceEth", "Sex"),
   statistic = "mean",
-  variable  = "AABetter",
+  variable  = "Degree",
   design    = design_acs(),
-  filter    = "AGEP >= 25",
+  filter    = "AGEP >= 25 & AGEP <= 64",
+  year      = "YEAR",
   mutate    = "
-    Sex      = if_else(SEX == 1, 'Male', 'Female'),
-    AgeGroup = if_else(AGEP < 65, '25 to 64', '65 and over'),
-    AABetter = as.numeric(SCHL >= 20)
+    # State FIPS codes
+    State = factor(STATE, levels = c(4, 6, 8, 32, 35, 49),
+                   labels = c('Arizona', 'California', 'Colorado', 'Nevada', 'New Mexico', 'Utah')),
+
+    # Race and ethnicity from two questions. Hispanic people can be of any race,
+    # so Hispanic origin comes first. HISP: 1 not Hispanic, 2 to 24 a Hispanic origin.
+    RaceEth = case_when(
+      HISP > 1       ~ 'Hispanic',
+      RAC1P == 1     ~ 'White',
+      RAC1P == 2     ~ 'Black',
+      TRUE           ~ 'Another group'
+    ),
+    Sex = if_else(SEX == 1, 'Male', 'Female'),
+
+    # SCHL 20 associate's degree, 21 bachelor's, 22 to 24 graduate degrees
+    Degree = as.numeric(SCHL >= 20)
   "
 )
 x
@@ -116,17 +165,21 @@ as_grid(x)
 as_grid(x, "se")
 
 # The same cell, straight from the survey package
-des <- as_survey_design(acs_example, design_acs())
-survey::svymean(~I(SCHL >= 20), subset(des, AGEP >= 25))
+des <- as_survey_design(acs_example[acs_example$YEAR == 2024, ], design_acs())
+survey::svymean(~I(SCHL >= 20), subset(des, AGEP >= 25 & AGEP <= 64))
 
-# Start from a design object, and use another function from the survey package
-library(survey)
-data(api)
-schools <- svydesign(id = ~dnum, weights = ~pw, data = apiclus1, fpc = ~fpc)
-as_grid(estimate_table(schools, rows = "stype", statistic = "mean", variable = "api00"))
-as_grid(estimate_table(schools, rows = "stype", statistic = svyvar, variable = "api00"))
+# Any function that works with svyby(): here a proportion with a logit interval
+estimate_table(acs_example, rows = "SEX", statistic = "svyciprop", variable = "Degree",
+               method = "logit", design = design_acs(), year = "YEAR",
+               mutate = "Degree = as.numeric(SCHL >= 20)")
+
+# Strata and finite population corrections (data from the survey package)
+data(api, package = "survey")
+as_grid(estimate_table(apistrat, rows = "stype", statistic = "mean", variable = "api00",
+                       design = design_taylor("pw", strata = "stype", fpc = "fpc")))
 }
 \seealso{
-\code{\link[=as_grid]{as_grid()}} to lay the cells out as a table, \code{\link[=write_estimates]{write_estimates()}} to save them, and
-\code{\link[=report_survey_estimation]{report_survey_estimation()}} to do all of this in an app.
+\code{\link[=as_grid]{as_grid()}} to lay the cells out as a table, \code{\link[=write_estimates]{write_estimates()}} to save them,
+\code{\link[=estimate_survey]{estimate_survey()}} for any other function of the 'survey' package, and \code{\link[=report_survey_estimation]{report_survey_estimation()}} to do all
+of this in an app.
 }

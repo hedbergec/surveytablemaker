@@ -1,65 +1,119 @@
-## How to make a table
+## The steps
 
-1. **Data.** Choose the kind of data, type the path of the file (or choose the file), and press **Load data**. To try the app
-   without a file, choose one of the made-up examples.
-2. **Table.** Say what the rows are, what the columns are, and what to estimate. Press **Make table**.
-3. **Save.** Press **Save Excel file and R script**. The script makes the same table again without the app.
+1. **Data.** Load a file and say how the sample was drawn. Every step after this uses the weights and standard
+   errors set here.
+2. **Prepare** (optional). Create variables, keep the records that meet a condition, keep some variables. Save the
+   prepared data as a CSV file, with the R script that makes it from the original file.
+3. **Table.** Rows, columns, and what to estimate in each cell.
+4. **Any survey function.** Regression models, tests and any other function of the survey package.
+5. **Saved tables.** Add or subtract two tables from independent samples.
 
-## Defining variables
+Every result can be saved with an **R script, with comments, that makes it again**. The *R script* tabs show it.
 
-Each box takes `mutate()` statements from the dplyr package: a name, `=`, and how to compute it. Put a comma
-or a new line between statements. A statement can use any variable in the data and any variable defined above it.
+## Weights and standard errors
 
-| To make | Write |
+* **Strata, clusters and weights.** Choose the weight, the strata, the clusters (primary sampling units first, then
+  later stages if the file has them) and the finite population corrections. The standard errors use Taylor series
+  linearization. With a weight only, each record is its own cluster.
+* **Replicate weights.** Choose the weight, type a pattern that matches the names of the replicate weights (such as
+  `REPWT[0-9]+`), and choose the method. The survey's documentation says which method and scale to use.
+* **Strata with one cluster** stop the survey package by default. Choose what to do instead, if the
+  documentation of your survey says so.
+* **Separate samples.** If the file stacks several years, choose the year variable. Each year then has its own design.
+
+## Creating variables
+
+A mutate statement is a name, `=`, and how to compute the variable from variables already in the data:
+
+```r
+Adult = AGEP >= 18
+AgeGroup = case_when(AGEP < 25 ~ "Under 25", AGEP < 65 ~ "25 to 64", TRUE ~ "65 and over")
+Degree = as.numeric(SCHL >= 20)
+```
+
+Write one statement per line, or separate them with commas. Later statements can use earlier ones. Every dplyr
+function works, such as `case_when()`, `if_else()`, `between()` and `coalesce()`. Comments that start with `#` are kept in
+the R script.
+
+Survey files store answers as codes, and some codes mean "missing" or "not asked". Check every new variable with
+**Check variables**, which counts the records in each value, before you use it.
+
+### One variable from two questions
+
+Race and ethnicity often come from two questions. Because Hispanic people can be of any race, ask about Hispanic origin
+first. `case_when()` uses the first condition that is true:
+
+```r
+RaceEth = case_when(
+  HISP > 1       ~ "Hispanic",       # ACS: HISP 1 is not Hispanic, 2 to 24 are origins
+  RAC1P == 1     ~ "White",
+  RAC1P == 2     ~ "Black",
+  TRUE           ~ "Another group"
+)
+```
+
+### Order of the groups
+
+Groups are shown in alphabetical order, unless the variable is a factor with its own order:
+
+```r
+Sex = factor(if_else(SEX == 1, "Male", "Female"), levels = c("Male", "Female"))
+```
+
+## Keeping records: in step 2, or in the table?
+
+* **Step 2** drops records before the design is made. Use it for whole parts of the sample that you do not need,
+  such as other states in a national file.
+* **"Estimate for the records where"** in steps 3 and 4 keeps the whole design and estimates for a subgroup. Use it
+  for groups such as adults 25 to 64. With strata and clusters, this gives the right standard errors for a subgroup.
+
+## Statistics in a table
+
+| Statistic | What each cell has |
 |---|---|
-| Two groups | `Adult = if_else(AGEP >= 18, "Adult", "Child")` |
-| Several groups | `Region = case_when(PUMA < 200 ~ "Maricopa", PUMA %in% 1901:1909 ~ "Pima", TRUE ~ "Elsewhere")` |
-| Groups in a set order | `AgeGroup = factor(if_else(AGEP < 45, "Younger", "Older"), levels = c("Younger", "Older"))` |
-| A 0/1 variable for a proportion | `Degree = as.numeric(SCHL >= 20)` |
-| Arizona county groups from PUMAs | `County = az_puma_group(PUMA, YEAR, "County")` |
+| Proportion or mean | Weighted mean. For a 0/1 or TRUE/FALSE variable, a proportion |
+| Percent in each category | Share of each value of the variable |
+| Number of people | Sum of the weights |
+| Row proportions, row percents | Share of the row group that is in the column group. Each row adds to 1 (or 100) within each block of columns. No variable is needed |
+| Column proportions, column percents | Share of the column group that is in the row group. Each column adds to 1 (or 100) within each block of rows |
+| Total of a variable | Weighted sum |
+| Median, other quantile | Weighted quantile |
+| Ratio | Weighted sum of one variable divided by the weighted sum of another |
+| Variance | Population variance |
+| Another survey function | Any function that works with `svyby()`, such as `svyciprop` with `method = "beta"` |
 
-`==` tests whether values are equal, `%in%` tests whether a value is in a set, `&` means and, `|` means or.
+Each cell has its standard error, confidence interval, relative standard error (SE / estimate), margin of error,
+design effect, N (unweighted records), weighted N (sum of weights) and, with clusters, the number of clusters.
 
-Every variable you define in the row box becomes a set of rows, and the same for columns. You can remove one from the list below the box, or
-add a variable that is already in the data. People with a missing group are left out of that variable's
-rows or columns, but are still in the total.
+## Any survey function
 
-**Check variables** shows how many records are in each group you defined. Use it before you trust a table.
+Choose the function, type its formula, and type other arguments as they would appear in R, such as
+`family = quasibinomial()` for a logistic regression with `svyglm`. Examples:
 
-## Statistics
+| Function | Formula | Other arguments |
+|---|---|---|
+| `svyglm` | `Degree ~ Female + AGEP` | `family = quasibinomial()` |
+| `svychisq` | `~ SEX + SCH` | |
+| `svyttest` | `PINCP ~ SEX` | |
+| `svyquantile` | `~ PINCP` | `quantiles = c(0.25, 0.5, 0.75)` |
+| `svyby` | `~ PINCP` | `by = ~SEX, FUN = svymean, na.rm = TRUE` |
+| `svyratio` | `~ PINCP` | `denominator = ~AGEP` |
 
-| Statistic | Analysis variable |
-|---|---|
-| Proportion or mean | A 0/1 variable gives a proportion. Any other number gives a mean |
-| Percent in each category | A variable with categories |
-| Number of people | None |
-| Total of a variable | A number |
-| Median, other quantile | A number |
-| Ratio of two variables | Two numbers |
-
-The estimates and standard errors come from R's **survey** package. CPS basic monthly files have no replicate weights, so
-their standard errors use the Bureau of Labor Statistics' generalized variance function. It covers proportions
-and counts, but not medians or means.
+*Then run* takes code that uses the result, called `fit`, such as `regTermTest(fit, ~Female)` or
+`svycontrast(fit, c(Female = 1))`.
 
 ## Reading the results
 
-* **N** is the number of survey records in the cell. **Weighted N** is the number of people they represent. For CPS
-  basic monthly files, N counts person-months, and weighted N is a monthly average.
-* **SE** is the standard error, **relative standard error** is the SE divided by the estimate, and the
-  **margin of error** is for 90% confidence.
-* The app never hides a cell. The mark **\*** is a reason to look closer before you publish a number.
-* When several years are loaded, each year is estimated as its own sample.
+* **No cells are hidden.** You decide what to publish. Cells marked * have a relative standard error of 0.25 or more,
+  a proportion of 2% or less or 98% or more, a standard error of zero, or fewer than 30 records.
+* **N** counts survey records. **Weighted N** is the sum of their weights, an estimate of the number of people.
 
-## Adding two tables
+## Adding or subtracting tables
 
-Arizona postsecondary attainment adds a share from the ACS to a share from the CPS:
-
-1. Load the ACS data, use the Academic Attainment template, and keep the table.
-2. Load the CPS data, use the certificate template, and keep that table.
-3. In **Saved tables**, add the two.
-
-The standard error of the sum is the square root of the sum of the two squared standard errors.
+Two tables from independent samples, such as two surveys or two years, can be added or subtracted cell by cell. The
+standard error is the square root of the sum of the squared standard errors. Tables from the same sample are not
+independent: for them, make one variable that combines both, in one table.
 
 ## More help
 
-In R, run `help(package = "surveytablemaker")` or `vignette("surveytablemaker")`.
+In R, `?estimate_table`, `?estimate_survey`, `?design_taylor` and `vignette("surveytablemaker")`.

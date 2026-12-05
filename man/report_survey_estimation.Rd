@@ -2,7 +2,7 @@
 % Please edit documentation in R/app.R
 \name{report_survey_estimation}
 \alias{report_survey_estimation}
-\title{Open the table-making app}
+\title{Open the app}
 \usage{
 report_survey_estimation(
   data = NULL,
@@ -14,7 +14,7 @@ report_survey_estimation(
 \arguments{
 \item{data}{Optional data frame to start with.}
 
-\item{design}{Design for \code{data}, such as \code{\link[=design_acs]{design_acs()}}. If it is not given, the app looks for the ACS or CPS weights.}
+\item{design}{Design for \code{data}, such as \code{\link[=design_taylor]{design_taylor()}}. If it is not given, it is chosen in the app.}
 
 \item{launch.browser, port}{Passed to \code{\link[shiny:runApp]{shiny::runApp()}}.}
 }
@@ -22,31 +22,26 @@ report_survey_estimation(
 Nothing. The function runs until the app is closed.
 }
 \description{
-Opens a 'shiny' app in the browser for making tables from survey microdata. The app runs on your own
-computer and the data stay there.
+Opens a 'shiny' app in the browser that does everything the package does, without writing code. The app runs on
+your own computer and the data stay there. Every result can be saved with the R script, with comments, that
+makes it again.
 }
 \section{Steps in the app}{
 
 \enumerate{
-\item \strong{Data.} Choose the kind of file and type its path, or browse for it. Press \emph{Load data}. The weights
-and standard error method are set for ACS PUMS and CPS basic monthly files. For other files, choose them here.
-The made-up example data let you try the app without a file.
-\item \strong{Table.} Type 'dplyr' mutate statements in three boxes:
-\itemize{
-\item \emph{Row variables}: each one is a set of rows, such as \code{Region = if_else(PUMA < 200, "Maricopa", "Elsewhere")};
-\item \emph{Column variables}: each one is a set of columns;
-\item \emph{Analysis variables}: what to estimate, such as \code{Degree = as.numeric(SCHL >= 20)}.
+\item \strong{Data.} Type the path of a file, or browse for it, and press \emph{Load data}. Then say how the sample was drawn:
+replicate weights, or strata, clusters and weights. Settings for ACS PUMS and CPS March supplement files are
+ready-made. Made-up example data let you try the app without a file.
+\item \strong{Prepare.} Create variables with 'dplyr' mutate statements, such as \code{Adult = AGEP >= 18}, keep the
+records that meet a condition, and keep some variables. Check the new variables, and save the prepared data as
+a CSV file with its R script.
+\item \strong{Table.} Define rows, columns and what to estimate, and press \emph{Make table}. Every cell has its standard
+error, confidence interval, relative standard error, margin of error, design effect, N and weighted N. Save
+the Excel file and the R script.
+\item \strong{Any survey function.} Run any function of the 'survey' package, such as \code{svyglm()} or \code{svychisq()}, with
+a formula and other arguments.
+\item \strong{Saved tables.} Keep several tables, and add or subtract two that come from independent samples.
 }
-
-Variables that are already in the data can be chosen without a statement. Then choose the
-statistic, type a condition for who is included, and press \emph{Make table}.
-\item \strong{Results.} See the estimates, standard errors, relative standard errors, margins of error, N
-and weighted N. \emph{Check variables} shows how many records fall in each new group. Save the Excel file and
-the R script that makes the same table again.
-\item \strong{Saved tables.} Keep several tables, and add two that come from independent samples.
-}
-
-The templates fill the boxes with the definitions of the Arizona attainment tables.
 }
 
 \section{Suppression}{
@@ -67,6 +62,6 @@ if (interactive()) {
   report_survey_estimation()
 
   # Start with data that are already in R, here the made-up example
-  report_survey_estimation(acs_example)
+  report_survey_estimation(acs_example, design_acs())
 }
 }

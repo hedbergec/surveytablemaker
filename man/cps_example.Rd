@@ -5,15 +5,24 @@
 \alias{cps_example}
 \title{Made-up Current Population Survey data}
 \format{
-A data frame with 3,000 rows, 250 for each month:
+A data frame with 3,260 rows:
 \describe{
-\item{YEAR, MONTH, STATEFIP}{Survey year and month; state FIPS code}
-\item{COUNTY}{County FIPS code, or 0 when the county is not identified}
+\item{YEAR, MONTH}{Survey year and month}
+\item{CPSID, PERNUM}{Household ID, the same in every month the household is interviewed; person number in the
+household}
+\item{STATEFIP, COUNTY}{State FIPS code; county FIPS code, or 0 when the county is not identified}
 \item{WTFINL}{Basic monthly weight}
-\item{AGE, SEX, RACE, HISPAN}{Age, sex, race and Hispanic origin}
-\item{EDUC}{Educational attainment (91 and 92 associate's, 111 and above bachelor's or higher)}
+\item{AGE, SEX}{Age; sex (1 male, 2 female)}
+\item{RACE}{Race. 100 White, 200 Black, 300 American Indian/Aleut/Eskimo, 651 Asian only, 652
+Hawaiian/Pacific Islander only, 801 to 830 two or more races (801 White-Black, 802 White-American
+Indian, 803 White-Asian, and so on)}
+\item{HISPAN}{Hispanic origin. 0 not Hispanic; 100 to 109 Mexican origins, 200 Puerto Rican, 300 Cuban,
+400 Dominican, 500 Salvadoran, 600 to 612 other Hispanic origins; 901 and 902 unknown}
+\item{EDUC}{Educational attainment. 2 to 71 no high school diploma (71 is 12th grade, no diploma), 73
+high school diploma or equivalent, 81 some college, 91 and 92 associate's, 111 bachelor's, 123
+master's, 124 professional, 125 doctorate}
 \item{PROFCERT, STATECERT}{Has an active professional certification or license; has one issued by a government
-(1 no, 2 yes, 99 not asked)}
+(1 no, 2 yes, 99 not in universe: STATECERT is 99 for people without a certification)}
 \item{DIFFANY}{Any difficulty (1 no, 2 yes)}
 }
 }
@@ -24,7 +33,13 @@ Simulated. See \code{data-raw/make_data.R} in the source package.
 cps_example
 }
 \description{
-Simulated person-month records in the layout of an IPUMS-CPS extract of the 2024 basic monthly files for
-Arizona. \strong{Every value is made up}, in the same way as \link{acs_example}.
+Simulated person-month records in the layout of an IPUMS-CPS extract of the basic monthly files for six states
+and one year. \strong{Every value is made up}, in the same way as \link{acs_example}.
+}
+\details{
+A household is interviewed for 4 months, rests for 8 and returns for 4, so in one calendar year a household and
+its members are in up to 4 monthly files. \code{CPSID} identifies the household across months. Codes are from the
+codebook that IPUMS provides with each extract, and the detailed codes are used, so recodes have to handle them as
+they would with real data. Check the documentation of your own extract for its weights and sample design.
 }
 \keyword{datasets}

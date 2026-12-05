@@ -3,14 +3,15 @@
 \name{save_script}
 \alias{save_script}
 \alias{table_script}
-\title{Write a script that reproduces a table}
+\title{Write a script that reproduces a result}
 \usage{
 save_script(x, file, excel_file = NULL, overwrite = FALSE)
 
 table_script(x, excel_file = NULL)
 }
 \arguments{
-\item{x}{Result of \code{\link[=estimate_table]{estimate_table()}} or \code{\link[=add_estimates]{add_estimates()}}.}
+\item{x}{Result of \code{\link[=estimate_table]{estimate_table()}}, \code{\link[=add_estimates]{add_estimates()}} or \code{\link[=estimate_survey]{estimate_survey()}}, or a data frame made with the
+functions above.}
 
 \item{file}{Path of the script to write. It should end in \code{.R}.}
 
@@ -23,21 +24,30 @@ table_script(x, excel_file = NULL)
 vector with one element per line.
 }
 \description{
-Every result remembers how it was made: the files that were read, the mutate statements, and the settings of the
-table. \code{save_script()} writes these as an R script that makes the same table again.
-\code{table_script()} returns the script as text. \code{\link[=write_estimates]{write_estimates()}} and the app save a script
-next to every Excel file.
+Every result remembers how it was made: the files that were read, the variables created, the records kept, the
+weights and standard errors, and the settings of the estimate. \code{save_script()} writes these as an R script, with
+comments, that makes the same result again. \code{table_script()} returns the script as text. \code{\link[=write_estimates]{write_estimates()}},
+\code{\link[=write_survey_file]{write_survey_file()}} and the app save a script next to every file they write.
 }
 \details{
 The script knows about steps done with \code{\link[=read_acs_pums]{read_acs_pums()}}, \code{\link[=read_cps_ipums]{read_cps_ipums()}}, \code{\link[=read_survey_file]{read_survey_file()}},
-\code{\link[=apply_mutate]{apply_mutate()}} and \code{\link[=estimate_table]{estimate_table()}}. If you changed the data in another way, or started
-from your own design object, the script has a comment where you need to add that step.
+\code{\link[=set_data_source]{set_data_source()}}, \code{\link[=apply_mutate]{apply_mutate()}}, \code{\link[=apply_subset]{apply_subset()}}, \code{\link[=estimate_table]{estimate_table()}}, \code{\link[=estimate_survey]{estimate_survey()}} and
+\code{\link[=add_estimates]{add_estimates()}}. Comments typed in mutate statements and conditions are kept. If you changed the data in
+another way, or started from your own design object, the script has a comment where you need to add that step.
 }
 \examples{
 x <- estimate_table(
-  acs_example, rows = "Sex", statistic = "mean", variable = "Degree",
+  acs_example, rows = "RaceEth", statistic = "mean", variable = "Degree",
+  design = design_acs(), year = "YEAR", filter = "AGEP >= 25 & AGEP <= 64",
   mutate = "
-    Sex    = if_else(SEX == 1, 'Male', 'Female')
+    # HISP 2 to 24 is a Hispanic origin. RAC1P is race: 1 White, 2 Black.
+    RaceEth = case_when(
+      HISP > 1   ~ 'Hispanic',
+      RAC1P == 1 ~ 'White',
+      RAC1P == 2 ~ 'Black',
+      TRUE       ~ 'Another group'      # every other race code
+    )
+    # SCHL 20 and up: associate degree or higher
     Degree = as.numeric(SCHL >= 20)
   "
 )

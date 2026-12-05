@@ -27,7 +27,7 @@ read_survey_file(file)
 
 \item{ddi}{Path of the IPUMS DDI file (\code{.xml}).}
 
-\item{state}{State FIPS code to keep, such as 4 for Arizona. \code{NULL} keeps every state.}
+\item{state}{State FIPS codes to keep. \code{NULL} keeps every state.}
 
 \item{keep_asec}{\code{TRUE} to keep March supplement records.}
 }
@@ -42,18 +42,19 @@ names the state variable \code{STATE} in every year (it was \code{ST} before 202
 allocation flags to save memory.
 \item \code{read_cps_ipums()} reads a fixed-width IPUMS-CPS extract, applies implied decimals, keeps one
 state if asked, and drops March supplement records, which have no basic weight (\code{WTFINL}).
-\item \code{read_survey_file()} reads a \code{.csv}, \code{.rds}, \code{.sav}, \code{.dta} or \code{.xlsx} file.
+\item \code{read_survey_file()} reads a \code{.csv}, \code{.tsv}, \code{.txt}, \code{.rds}, \code{.sav}, \code{.dta}, \code{.sas7bdat}, \code{.xlsx} or \code{.xls} file.
+Text files can be compressed (\code{.gz}).
 }
 }
 \details{
-Each function records how the data were read, so that \code{\link[=save_script]{save_script()}} can write it into a script.
+Each function records how the data were read, so that \code{\link[=save_script]{save_script()}} can write it into a script. For data read
+another way, say how with \code{\link[=set_data_source]{set_data_source()}}.
 }
 \section{Column positions in IPUMS extracts}{
 
 The positions are different in every extract. Give the DDI file (\code{.xml}) that comes with the
 extract, which needs the 'ipumsr' package, or a layout table with \code{name}, \code{start}, \code{end} and
-\code{decimals}. If you give neither, the length of the first record is compared with the two layouts in
-\link{cps_layouts}, which were used for the Arizona attainment tables. The values are checked after reading, and
+\code{decimals}, made from the extract's codebook. The values are checked after reading, and
 the function stops if they cannot be years, months and states.
 }
 

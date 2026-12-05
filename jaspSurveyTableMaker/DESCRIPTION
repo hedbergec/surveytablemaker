@@ -1,0 +1,24 @@
+Package: jaspSurveyTableMaker
+Type: Package
+Title: Survey Tables and Survey Functions in JASP
+Version: 0.2.0
+Authors@R:
+    person("Hedberg", role = c("aut", "cre"), email = "hedbergec@gmail.com")
+Description: A JASP module for the 'surveytablemaker' package. Read a data file or use the data open in JASP,
+    create variables with 'dplyr' mutate statements, keep records, describe the sample design, and make tables of
+    survey estimates with standard errors, or run any function of the 'survey' package. Every result comes with an
+    R script, with comments, that makes it again outside JASP.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Imports:
+    jaspBase,
+    surveytablemaker (>= 0.2.0),
+    survey
+Suggests:
+    jaspTools,
+    withr,
+    testthat (>= 3.0.0)
+Remotes:
+    jasp-stats/jaspBase,
+    hedbergec/surveytablemaker
+Config/testthat/edition: 3

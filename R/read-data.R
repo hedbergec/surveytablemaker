@@ -6,22 +6,23 @@
 #'   allocation flags to save memory.
 #' * `read_cps_ipums()` reads a fixed-width IPUMS-CPS extract, applies implied decimals, keeps one
 #'   state if asked, and drops March supplement records, which have no basic weight (`WTFINL`).
-#' * `read_survey_file()` reads a `.csv`, `.rds`, `.sav`, `.dta` or `.xlsx` file.
+#' * `read_survey_file()` reads a `.csv`, `.tsv`, `.txt`, `.rds`, `.sav`, `.dta`, `.sas7bdat`, `.xlsx` or `.xls` file.
+#'   Text files can be compressed (`.gz`).
 #'
-#' Each function records how the data were read, so that [save_script()] can write it into a script.
+#' Each function records how the data were read, so that [save_script()] can write it into a script. For data read
+#' another way, say how with [set_data_source()].
 #'
 #' @section Column positions in IPUMS extracts:
 #' The positions are different in every extract. Give the DDI file (`.xml`) that comes with the
 #' extract, which needs the 'ipumsr' package, or a layout table with `name`, `start`, `end` and
-#' `decimals`. If you give neither, the length of the first record is compared with the two layouts in
-#' [cps_layouts], which were used for the Arizona attainment tables. The values are checked after reading, and
+#' `decimals`, made from the extract's codebook. The values are checked after reading, and
 #' the function stops if they cannot be years, months and states.
 #'
 #' @param files,file Paths of the files to read.
 #' @param keep_flags `TRUE` to keep the ACS allocation flags (`FAGEP`, `FSCHLP` and so on).
 #' @param layout A data frame, or the path of a `.csv` file, with columns `name`, `start`, `end` and `decimals`.
 #' @param ddi Path of the IPUMS DDI file (`.xml`).
-#' @param state State FIPS code to keep, such as 4 for Arizona. `NULL` keeps every state.
+#' @param state State FIPS codes to keep. `NULL` keeps every state.
 #' @param keep_asec `TRUE` to keep March supplement records.
 #' @return A data frame.
 #' @examples
@@ -85,7 +86,10 @@ read_cps_ipums <- function(file, layout = NULL, ddi = NULL, state = NULL, keep_a
     x <- as.data.frame(lapply(x, function(v) if (is.character(v)) v else as.numeric(v)))
   } else {
     if (is.character(layout)) layout <- utils::read.csv(check_files(layout))
-    if (is.null(layout)) layout <- detect_layout(file)
+    if (is.null(layout)) {
+      stop("Give the DDI file (.xml) that IPUMS provides with the extract, or a layout with the column positions. ",
+           "See ?read_cps_ipums.", call. = FALSE)
+    }
     if (!all(c("name", "start", "end") %in% names(layout))) {
       stop("The layout needs the columns name, start and end.", call. = FALSE)
     }
@@ -120,19 +124,23 @@ read_survey_file <- function(file) {
   file <- check_files(file)
   if (length(file) != 1) stop("Give one file.", call. = FALSE)
   ext <- tolower(tools::file_ext(sub("\\.gz$", "", file)))
-  needs <- c(sav = "haven", dta = "haven", xlsx = "readxl", xls = "readxl")
+  needs <- c(sav = "haven", dta = "haven", sas7bdat = "haven", xlsx = "readxl", xls = "readxl")
   if (ext %in% names(needs) && !requireNamespace(needs[[ext]], quietly = TRUE)) {
     stop("Reading .", ext, " files needs the ", needs[[ext]], " package: install.packages(\"", needs[[ext]], "\").",
          call. = FALSE)
   }
   x <- switch(ext,
-    csv  = data.table::fread(file, na.strings = c("", "NA"), data.table = FALSE, showProgress = FALSE),
+    csv  = ,
+    tsv  = ,
+    txt  = data.table::fread(file, na.strings = c("", "NA"), data.table = FALSE, showProgress = FALSE),
     rds  = readRDS(file),
     sav  = haven::zap_labels(haven::read_sav(file)),
     dta  = haven::zap_labels(haven::read_dta(file)),
+    sas7bdat = haven::zap_labels(haven::read_sas(file)),
     xlsx = ,
     xls  = readxl::read_excel(file, guess_max = 1e5),
-    stop("Files ending in .", ext, " are not supported. Use .csv, .rds, .sav, .dta or .xlsx.", call. = FALSE)
+    stop("Files ending in .", ext, " are not supported. Use .csv, .tsv, .txt, .rds, .sav, .dta, .sas7bdat or .xlsx.",
+         call. = FALSE)
   )
   if (!is.data.frame(x)) stop(basename(file), " does not hold a data frame.", call. = FALSE)
   set_source(as.data.frame(x), code_call("read_survey_file", list(file)))
@@ -162,18 +170,6 @@ check_files <- function(files) {
   normalizePath(files, winslash = "/")
 }
 
-detect_layout <- function(file) {
-  width <- nchar(readr::read_lines(file, n_max = 1))
-  known <- surveytablemaker::cps_layouts
-  layout <- known[known$width == width, ]
-  if (nrow(layout) == 0) {
-    stop("The column positions of this extract are not known (records have ", width, " characters). ",
-         "Give the DDI file (.xml) that IPUMS provides with the extract, or a layout. See ?read_cps_ipums.",
-         call. = FALSE)
-  }
-  layout
-}
-
 # Wrong column positions give impossible years, months or states
 check_cps_values <- function(x) {
   inside <- function(v, values) is.null(x[[v]]) || all(x[[v]] %in% values)
@@ -185,6 +181,6 @@ check_cps_values <- function(x) {
 
 # How the data were read is kept with the data, for save_script()
 set_source <- function(data, code) {
-  attr(data, "stm_recipe") <- list(source = code, mutate = list())
+  attr(data, "stm_recipe") <- list(source = code, note = NULL, steps = list())
   data
 }

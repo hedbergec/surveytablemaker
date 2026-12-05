@@ -1,61 +1,61 @@
-test_that("the app makes, keeps and adds tables", {
-  templates <- surveytablemaker:::table_templates()
+test_that("the app loads, prepares, makes and combines tables", {
   shiny::testServer(surveytablemaker:::app_server, {
-    use <- function(t, source, rows_use = t$rows_use) {
-      session$setInputs(source = source, paths = "", load = stats::runif(1))
-      session$setInputs(
-        design = t$design, year_var = "YEAR", row_code = t$rows, col_code = t$cols, stat_code = t$stat,
-        rows = rows_use, cols = "RaceEth", variable = t$stat_use, filter = t$filter, statistic = "mean",
-        row_total = "Arizona Total", col_total = "Total", title = t$label
-      )
-      session$setInputs(run = stats::runif(1))
-    }
+    session$setInputs(source = "example_acs", paths = "", load = 1)
+    expect_equal(nrow(state$data), nrow(acs_example))
 
-    use(templates$academic, "example_acs")
+    # Step 2: create a variable and keep two states
+    session$setInputs(prep_code = "# state names\nState = if_else(STATE == 4, 'AZ', 'CA')", prep_filter = "STATE %in% c(4, 6)",
+                      prep_select = character(), prep_apply = 1)
+    expect_equal(nrow(state$prepared), sum(acs_example$STATE %in% c(4, 6)))
+    expect_match(output$prep_script, "State = if_else", fixed = TRUE)
+
+    # Step 3: a table
+    session$setInputs(design = "acs", year_var = "YEAR", row_code = "", col_code = "", tay_lonely = "",
+                      stat_code = "Degree = as.numeric(SCHL >= 20)", rows = "State", cols = "SEX", variable = "Degree",
+                      filter = "AGEP >= 25", statistic = "mean", row_total = "Total", col_total = "Total",
+                      title = "Degrees", conf = 95, ci_method = "wald", years = character())
+    session$setInputs(run = 1)
     expect_s3_class(state$result, "survey_estimates")
-    direct <- estimate_table(
-      acs_example, rows = "County", cols = "RaceEth", statistic = "mean", variable = "AABetter",
-      filter = templates$academic$filter, row_total = "Arizona Total",
-      mutate = paste(templates$academic$rows, templates$academic$cols, templates$academic$stat, sep = ",\n")
-    )
+    prepared <- apply_subset(apply_mutate(acs_example, "State = if_else(STATE == 4, 'AZ', 'CA')"), "STATE %in% c(4, 6)")
+    direct <- estimate_table(prepared, rows = "State", cols = "SEX", statistic = "mean", variable = "Degree",
+                             design = design_acs(), year = "YEAR", filter = "AGEP >= 25",
+                             mutate = "Degree = as.numeric(SCHL >= 20)")
     expect_equal(state$result$estimate, direct$estimate)
     expect_equal(state$result$se, direct$se)
-    expect_match(output$script, "estimate_table(", fixed = TRUE)
+    expect_match(output$script, "# state names", fixed = TRUE)
     session$setInputs(main_name = "Degree", main_keep = 1)
 
     session$setInputs(check = 1)
-    expect_equal(state$check$total, nrow(acs_example))
+    expect_equal(state$check$total, nrow(prepared))
 
-    use(templates$certificate, "example_cps")
-    session$setInputs(main_name = "Certificate", main_keep = 2)
-    expect_equal(names(state$saved), c("Degree", "Certificate"))
+    session$setInputs(stat_code = "Old = as.numeric(AGEP >= 65)", variable = "Old", run = 2)
+    session$setInputs(main_name = "Old", main_keep = 2)
+    session$setInputs(sum_a = "Degree", sum_b = "Old", sum_label = "Difference", sum_op = "difference", add = 1)
+    expect_equal(state$saved$Difference$estimate, state$saved$Degree$estimate - state$saved$Old$estimate)
 
-    session$setInputs(sum_a = "Degree", sum_b = "Certificate", sum_label = "Either", add = 1)
-    expect_equal(state$saved$Either$estimate,
-                 add_estimates(state$saved$Degree, state$saved$Certificate)$estimate)
+    # Step 4: any survey function
+    session$setInputs(fn = "svyglm", fn_formula = "Degree ~ AGEP", fn_args = "family = quasibinomial()",
+                      fn_code = "Degree = as.numeric(SCHL >= 20)", fn_filter = "AGEP >= 25", fn_then = "",
+                      fn_years = "2024", fn_conf = 95, fn_run = 1)
+    expect_s3_class(state$fn_result, "survey_result")
+    expect_equal(nrow(state$fn_result$results), 2)
+    expect_match(output$fn_script, "estimate_survey(", fixed = TRUE)
   })
 })
 
-test_that("saving writes the workbook and the script", {
+test_that("a Taylor design is set from the inputs, and saving writes the workbook and the script", {
   folder <- tempfile()
   dir.create(folder)
   shiny::testServer(surveytablemaker:::app_server, {
-    session$setInputs(source = "example_acs", paths = "", load = 1, design = "acs")
-    session$setInputs(year_var = "YEAR", row_code = "", col_code = "", stat_code = "", rows = "SEX", statistic = "count",
-                      filter = "", row_total = "Total", col_total = "Total", title = "People")
+    session$setInputs(source = "example_cps", paths = "", load = 1)
+    session$setInputs(design = "taylor", tay_weight = "WTFINL", tay_psu = "CPSID", tay_strata = character(),
+                      tay_fpc = character(), tay_nest = TRUE, tay_lonely = "", year_var = "",
+                      row_code = "", col_code = "", stat_code = "", rows = "SEX", statistic = "count", filter = "",
+                      row_total = "Total", col_total = "Total", title = "People", conf = 95, ci_method = "wald",
+                      years = character())
     session$setInputs(run = 1)
+    expect_equal(state$result$N_clusters[state$result$row == "Total"], length(unique(cps_example$CPSID)))
     session$setInputs(main_folder = folder, main_file = "people", main_write = 1)
     expect_setequal(list.files(folder), c("people.xlsx", "people.R"))
   })
-})
-
-test_that("every template runs on the made-up data", {
-  for (t in surveytablemaker:::table_templates()) {
-    data <- if (t$design == "acs") acs_example else cps_example
-    design <- if (t$design == "acs") design_acs() else design_cps_gvf()
-    x <- estimate_table(data, rows = t$rows_use, cols = names(parse_mutate(t$cols)), statistic = "mean",
-                        variable = t$stat_use, design = design, filter = t$filter, row_total = t$row_total,
-                        mutate = paste(t$rows, t$cols, t$stat, sep = ",\n"))
-    expect_true("Arizona Total" %in% x$row)
-  }
 })

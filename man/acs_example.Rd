@@ -5,7 +5,7 @@
 \alias{acs_example}
 \title{Made-up American Community Survey data}
 \format{
-A data frame with 3,000 rows and 102 variables.
+A data frame with 6,000 rows and 104 variables.
 }
 \source{
 Simulated. See \code{data-raw/make_data.R} in the source package.
@@ -14,28 +14,45 @@ Simulated. See \code{data-raw/make_data.R} in the source package.
 acs_example
 }
 \description{
-Simulated person records in the layout of the 2024 ACS 1-year PUMS person file for Arizona, for
-examples and practice. \strong{Every value is made up.} The values came from a random number
-generator with invented probabilities, and no survey record was used. Estimates from these
-data say nothing about Arizona.
+Simulated person records in the layout of the ACS 1-year PUMS person file, for six states and two years, for
+examples and practice. \strong{Every value is made up.} The values came from a random number generator with invented
+probabilities, and no survey record was used. Estimates from these data say nothing about any place.
 }
 \details{
 Only the variable names and codes are those of the real file, so code written for the example works on
-the real data.
+the real data. Every code of the real file is used, including the codes for missing values, so
+recodes have to handle them as they would with real data.
 }
 \section{Variables}{
 
+Codes are from the 2024 ACS PUMS Data Dictionary. \code{NA} is a blank in the real file.
 \itemize{
 \item \code{SERIALNO}, \code{SPORDER}: Record ID and person number
-\item \code{YEAR}, \code{STATE}, \code{PUMA}: Survey year, state FIPS code and 2020 PUMA code
+\item \code{YEAR}: Survey year, 2023 or 2024. Each year is a separate sample, with its own replicate weights
+\item \code{STATE}, \code{PUMA}: State FIPS code (4, 6, 8, 32, 35 or 49) and PUMA code (made up)
 \item \code{AGEP}, \code{SEX}: Age; sex (1 male, 2 female)
-\item \code{RAC1P}, \code{HISP}: Race; Hispanic origin (1 not Hispanic)
-\item \code{SCHL}, \code{SCH}: Educational attainment (20 associate's, 21 bachelor's, 22 to 24 graduate); school enrollment (1 not enrolled, 2 public, 3 private)
-\item \code{ESR}: Employment status (1 employed, 3 unemployed, 6 not in labor force)
-\item \code{ENG}: Ability to speak English (1 very well to 4 not at all). Missing for people who speak only English
-\item \code{POVPIP}, \code{PINCP}: Income-to-poverty ratio (501 is 501 percent or more); personal income
-\item \code{DDRS}, \code{DEAR}, \code{DEYE}, \code{DOUT}, \code{DPHY}, \code{DREM}: Six disability questions (1 yes, 2 no)
-\item \code{PWGTP}, \code{PWGTP1} to \code{PWGTP80}: Person weight and 80 replicate weights
+\item \code{HISP}: Hispanic origin. 1 not Hispanic; 2 Mexican, 3 Puerto Rican, 4 Cuban, 5 Dominican, 6 to 12 Central
+American, 13 to 22 South American, 23 Spaniard, 24 all other Hispanic origins
+\item \code{RAC1P}: Race. 1 White alone, 2 Black alone, 3 American Indian alone, 4 Alaska Native alone, 5 American
+Indian and Alaska Native tribes specified, 6 Asian alone, 7 Native Hawaiian and Other Pacific Islander
+alone, 8 Some Other Race alone, 9 Two or More Races. Hispanic people can be of any race
+\item \code{SCHL}: Educational attainment. 1 to 15 no high school diploma (15 is 12th grade, no diploma), 16
+regular diploma, 17 GED, 18 and 19 some college, 20 associate's, 21 bachelor's, 22 master's, 23
+professional, 24 doctorate; \code{NA} under age 3
+\item \code{SCH}: School enrollment. 1 not enrolled, 2 public school or college, 3 private school, college or
+home school; \code{NA} under age 3
+\item \code{ESR}: Employment status. 1 and 2 civilian employed, 3 unemployed, 4 and 5 armed forces, 6 not in labor
+force; \code{NA} under age 16
+\item \code{LANX}: Speaks a language other than English at home (1 yes, 2 no, \code{NA} under age 5)
+\item \code{ENG}: Ability to speak English (1 very well, 2 well, 3 not well, 4 not at all). \code{NA} for people who
+speak only English and for children under 5
+\item \code{POVPIP}: Income-to-poverty ratio in percent (501 is 501 percent or more); \code{NA} when poverty status is
+not determined, such as in group quarters
+\item \code{PINCP}: Personal income; \code{NA} under age 15
+\item \code{DIS}: Disability recode (1 with a disability, 2 without). 1 when any of the six questions is yes
+\item \code{DDRS}, \code{DEAR}, \code{DEYE}, \code{DOUT}, \code{DPHY}, \code{DREM}: Six disability questions (1 yes, 2 no), each asked from
+a different age
+\item \code{PWGTP}, \code{PWGTP1} to \code{PWGTP80}: Person weight and 80 replicate weights. See \code{\link[=design_acs]{design_acs()}}
 }
 }
 

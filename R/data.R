@@ -1,92 +1,75 @@
 #' Made-up American Community Survey data
 #'
-#' Simulated person records in the layout of the 2024 ACS 1-year PUMS person file for Arizona, for
-#' examples and practice. **Every value is made up.** The values came from a random number
-#' generator with invented probabilities, and no survey record was used. Estimates from these
-#' data say nothing about Arizona.
+#' Simulated person records in the layout of the ACS 1-year PUMS person file, for six states and two years, for
+#' examples and practice. **Every value is made up.** The values came from a random number generator with invented
+#' probabilities, and no survey record was used. Estimates from these data say nothing about any place.
 #'
 #' Only the variable names and codes are those of the real file, so code written for the example works on
-#' the real data.
+#' the real data. Every code of the real file is used, including the codes for missing values, so
+#' recodes have to handle them as they would with real data.
 #'
 #' @section Variables:
+#' Codes are from the 2024 ACS PUMS Data Dictionary. `NA` is a blank in the real file.
 #' * `SERIALNO`, `SPORDER`: Record ID and person number
-#' * `YEAR`, `STATE`, `PUMA`: Survey year, state FIPS code and 2020 PUMA code
+#' * `YEAR`: Survey year, 2023 or 2024. Each year is a separate sample, with its own replicate weights
+#' * `STATE`, `PUMA`: State FIPS code (4, 6, 8, 32, 35 or 49) and PUMA code (made up)
 #' * `AGEP`, `SEX`: Age; sex (1 male, 2 female)
-#' * `RAC1P`, `HISP`: Race; Hispanic origin (1 not Hispanic)
-#' * `SCHL`, `SCH`: Educational attainment (20 associate's, 21 bachelor's, 22 to 24 graduate); school enrollment (1 not enrolled, 2 public, 3 private)
-#' * `ESR`: Employment status (1 employed, 3 unemployed, 6 not in labor force)
-#' * `ENG`: Ability to speak English (1 very well to 4 not at all). Missing for people who speak only English
-#' * `POVPIP`, `PINCP`: Income-to-poverty ratio (501 is 501 percent or more); personal income
-#' * `DDRS`, `DEAR`, `DEYE`, `DOUT`, `DPHY`, `DREM`: Six disability questions (1 yes, 2 no)
-#' * `PWGTP`, `PWGTP1` to `PWGTP80`: Person weight and 80 replicate weights
+#' * `HISP`: Hispanic origin. 1 not Hispanic; 2 Mexican, 3 Puerto Rican, 4 Cuban, 5 Dominican, 6 to 12 Central
+#'   American, 13 to 22 South American, 23 Spaniard, 24 all other Hispanic origins
+#' * `RAC1P`: Race. 1 White alone, 2 Black alone, 3 American Indian alone, 4 Alaska Native alone, 5 American
+#'   Indian and Alaska Native tribes specified, 6 Asian alone, 7 Native Hawaiian and Other Pacific Islander
+#'   alone, 8 Some Other Race alone, 9 Two or More Races. Hispanic people can be of any race
+#' * `SCHL`: Educational attainment. 1 to 15 no high school diploma (15 is 12th grade, no diploma), 16
+#'   regular diploma, 17 GED, 18 and 19 some college, 20 associate's, 21 bachelor's, 22 master's, 23
+#'   professional, 24 doctorate; `NA` under age 3
+#' * `SCH`: School enrollment. 1 not enrolled, 2 public school or college, 3 private school, college or
+#'   home school; `NA` under age 3
+#' * `ESR`: Employment status. 1 and 2 civilian employed, 3 unemployed, 4 and 5 armed forces, 6 not in labor
+#'   force; `NA` under age 16
+#' * `LANX`: Speaks a language other than English at home (1 yes, 2 no, `NA` under age 5)
+#' * `ENG`: Ability to speak English (1 very well, 2 well, 3 not well, 4 not at all). `NA` for people who
+#'   speak only English and for children under 5
+#' * `POVPIP`: Income-to-poverty ratio in percent (501 is 501 percent or more); `NA` when poverty status is
+#'   not determined, such as in group quarters
+#' * `PINCP`: Personal income; `NA` under age 15
+#' * `DIS`: Disability recode (1 with a disability, 2 without). 1 when any of the six questions is yes
+#' * `DDRS`, `DEAR`, `DEYE`, `DOUT`, `DPHY`, `DREM`: Six disability questions (1 yes, 2 no), each asked from
+#'   a different age
+#' * `PWGTP`, `PWGTP1` to `PWGTP80`: Person weight and 80 replicate weights. See [design_acs()]
 #'
-#' @format A data frame with 3,000 rows and 102 variables.
+#' @format A data frame with 6,000 rows and 104 variables.
 #' @source Simulated. See `data-raw/make_data.R` in the source package.
 "acs_example"
 
 #' Made-up Current Population Survey data
 #'
-#' Simulated person-month records in the layout of an IPUMS-CPS extract of the 2024 basic monthly files for
-#' Arizona. **Every value is made up**, in the same way as [acs_example].
+#' Simulated person-month records in the layout of an IPUMS-CPS extract of the basic monthly files for six states
+#' and one year. **Every value is made up**, in the same way as [acs_example].
 #'
-#' @format A data frame with 3,000 rows, 250 for each month:
+#' A household is interviewed for 4 months, rests for 8 and returns for 4, so in one calendar year a household and
+#' its members are in up to 4 monthly files. `CPSID` identifies the household across months. Codes are from the
+#' codebook that IPUMS provides with each extract, and the detailed codes are used, so recodes have to handle them as
+#' they would with real data. Check the documentation of your own extract for its weights and sample design.
+#'
+#' @format A data frame with 3,260 rows:
 #' \describe{
-#'   \item{YEAR, MONTH, STATEFIP}{Survey year and month; state FIPS code}
-#'   \item{COUNTY}{County FIPS code, or 0 when the county is not identified}
+#'   \item{YEAR, MONTH}{Survey year and month}
+#'   \item{CPSID, PERNUM}{Household ID, the same in every month the household is interviewed; person number in the
+#'     household}
+#'   \item{STATEFIP, COUNTY}{State FIPS code; county FIPS code, or 0 when the county is not identified}
 #'   \item{WTFINL}{Basic monthly weight}
-#'   \item{AGE, SEX, RACE, HISPAN}{Age, sex, race and Hispanic origin}
-#'   \item{EDUC}{Educational attainment (91 and 92 associate's, 111 and above bachelor's or higher)}
+#'   \item{AGE, SEX}{Age; sex (1 male, 2 female)}
+#'   \item{RACE}{Race. 100 White, 200 Black, 300 American Indian/Aleut/Eskimo, 651 Asian only, 652
+#'     Hawaiian/Pacific Islander only, 801 to 830 two or more races (801 White-Black, 802 White-American
+#'     Indian, 803 White-Asian, and so on)}
+#'   \item{HISPAN}{Hispanic origin. 0 not Hispanic; 100 to 109 Mexican origins, 200 Puerto Rican, 300 Cuban,
+#'     400 Dominican, 500 Salvadoran, 600 to 612 other Hispanic origins; 901 and 902 unknown}
+#'   \item{EDUC}{Educational attainment. 2 to 71 no high school diploma (71 is 12th grade, no diploma), 73
+#'     high school diploma or equivalent, 81 some college, 91 and 92 associate's, 111 bachelor's, 123
+#'     master's, 124 professional, 125 doctorate}
 #'   \item{PROFCERT, STATECERT}{Has an active professional certification or license; has one issued by a government
-#'     (1 no, 2 yes, 99 not asked)}
+#'     (1 no, 2 yes, 99 not in universe: STATECERT is 99 for people without a certification)}
 #'   \item{DIFFANY}{Any difficulty (1 no, 2 yes)}
 #' }
 #' @source Simulated. See `data-raw/make_data.R` in the source package.
 "cps_example"
-
-#' County groups of Arizona PUMAs
-#'
-#' One row for each Arizona Public Use Microdata Area in the 2010 boundaries (ACS files for 2012
-#' to 2021) and the 2020 boundaries (files for 2022 and later). [az_puma_group()] uses this table.
-#'
-#' @format A data frame with columns `puma_vintage`, `PUMA`, `BigPUMA`, `County` and `TrendGeo`.
-#' @source Made from the Census Bureau's 2010 and 2020 tract-to-PUMA relationship files.
-"az_puma_crosswalk"
-
-#' Parameters of the CPS generalized variance function
-#'
-#' Parameters and factors for approximate standard errors of CPS basic monthly estimates, from
-#' the "Employed" rows of the BLS tables. BLS says they can be used for estimates back to 2003.
-#'
-#' @format A data frame with one row per group:
-#' \describe{
-#'   \item{group, also}{Label of the group, and other labels that mean the same, separated by `|`}
-#'   \item{table, row}{Where the values are in the BLS workbook}
-#'   \item{alpha, beta}{Parameters}
-#'   \item{f_quarterly, f_yearly}{Factors for quarterly and yearly averages}
-#' }
-#' @source Bureau of Labor Statistics, *Parameters and factors for calculating standard errors*, tables PF-1, PF-2, PF-3
-#'   and PF-6, models updated with October 2023 data,
-#'   <https://www.bls.gov/cps/methods/parameters-and-factors-for-calculating-standard-errors.xlsx>.
-"cps_gvf"
-
-#' Population totals for the CPS generalized variance function
-#'
-#' Civilian noninstitutional population 16 years and over in the United States, annual averages.
-#' The 2025 value is an 11-month average, because there was no survey in October 2025.
-#'
-#' To use a year that is not here, add it:
-#' `design_cps_gvf(npop = rbind(cps_npop, data.frame(year = 2026, npop = ...)))`.
-#'
-#' @format A data frame with columns `year` and `npop`.
-#' @source Bureau of Labor Statistics, series LNU00000000.
-"cps_npop"
-
-#' Column positions of two IPUMS-CPS extracts
-#'
-#' The layouts of the extracts used for the Arizona attainment tables. [read_cps_ipums()] uses one of them when
-#' the records of a file have the same length and no other layout is given.
-#'
-#' @format A data frame with columns `extract`, `width` (characters per record), `name`,
-#'   `start`, `end` and `decimals` (implied decimal places).
-#' @source Codebooks that IPUMS CPS provides with each extract, <https://cps.ipums.org>.
-"cps_layouts"

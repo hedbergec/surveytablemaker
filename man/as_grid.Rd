@@ -6,7 +6,8 @@
 \usage{
 as_grid(
   x,
-  value = c("estimate", "se", "rse", "moe", "N", "weighted_N"),
+  value = c("estimate", "se", "ci_lower", "ci_upper", "rse", "moe", "deff", "N",
+    "weighted_N", "N_clusters"),
   year = NULL,
   variable = NULL
 )
@@ -14,7 +15,8 @@ as_grid(
 \arguments{
 \item{x}{Result of \code{\link[=estimate_table]{estimate_table()}} or \code{\link[=add_estimates]{add_estimates()}}.}
 
-\item{value}{What to show: \code{"estimate"}, \code{"se"}, \code{"rse"}, \code{"moe"}, \code{"N"} or \code{"weighted_N"}.}
+\item{value}{What to show: \code{"estimate"}, \code{"se"}, \code{"ci_lower"}, \code{"ci_upper"}, \code{"rse"}, \code{"moe"}, \code{"deff"}, \code{"N"},
+\code{"weighted_N"} or \code{"N_clusters"}.}
 
 \item{year, variable}{Which year and which analysis variable to show. The default is the last year
 and the first variable.}
@@ -28,7 +30,23 @@ Turns the result of \code{\link[=estimate_table]{estimate_table()}} into a data 
 column per column group.
 }
 \examples{
-x <- estimate_table(acs_example, rows = "SEX", statistic = "mean", variable = "AGEP")
+# Median personal income by education, from the raw SCHL codes
+x <- estimate_table(
+  acs_example, rows = "Education", statistic = "median", variable = "PINCP",
+  design = design_acs(), year = "YEAR", filter = "AGEP >= 25 & AGEP <= 64",
+  mutate = "
+    # SCHL 1 to 15: no diploma; 16 to 19: diploma, GED or some college; 20 and up: a degree
+    Education = factor(
+      case_when(
+        SCHL <= 15 ~ 'No high school diploma',
+        SCHL <= 19 ~ 'Diploma or some college',
+        SCHL >= 20 ~ 'Associate degree or higher'
+      ),
+      levels = c('No high school diploma', 'Diploma or some college', 'Associate degree or higher')
+    )
+  "
+)
 as_grid(x)
 as_grid(x, "N")
+as_grid(x, year = 2023)
 }

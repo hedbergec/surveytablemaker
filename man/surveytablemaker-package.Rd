@@ -4,10 +4,12 @@
 \name{surveytablemaker-package}
 \alias{surveytablemaker}
 \alias{surveytablemaker-package}
-\title{surveytablemaker: tables of survey estimates and standard errors}
+\title{surveytablemaker: survey estimates, tables and scripts with the survey package}
 \description{
-Makes tables from survey microdata by wrapping the 'survey' package. Row, column and analysis variables are
-defined with 'dplyr' mutate statements, in an app or in code.
+A wrapper for the 'survey' package. Read a file, create variables with 'dplyr' mutate statements, keep some
+records, describe the sample design, and make tables of estimates with standard errors, or run any other function
+of the 'survey' package. Every result comes with an R script, with comments, that makes it again. All of this can
+be done in code or in an app.
 }
 \section{Start here}{
 
@@ -21,32 +23,44 @@ defined with 'dplyr' mutate statements, in an app or in code.
 \section{The steps in code}{
 
 \tabular{ll}{
-Read the data \tab \code{\link[=read_acs_pums]{read_acs_pums()}}, \code{\link[=read_cps_ipums]{read_cps_ipums()}}, \code{\link[=read_survey_file]{read_survey_file()}} \cr
-Define variables \tab \code{\link[=apply_mutate]{apply_mutate()}}, \code{\link[=az_puma_group]{az_puma_group()}} \cr
-Describe the weights and standard errors \tab \code{\link[=design_acs]{design_acs()}}, \code{\link[=design_cps_gvf]{design_cps_gvf()}}, \code{\link[=design_asec]{design_asec()}},
-\code{\link[=design_replicate]{design_replicate()}}, \code{\link[=design_taylor]{design_taylor()}}, \code{\link[=as_survey_design]{as_survey_design()}} \cr
-Estimate a table \tab \code{\link[=estimate_table]{estimate_table()}} \cr
-Add tables from two surveys \tab \code{\link[=add_estimates]{add_estimates()}} \cr
-View a table \tab \code{\link[=as_grid]{as_grid()}} \cr
-Save the Excel file and the script \tab \code{\link[=write_estimates]{write_estimates()}}, \code{\link[=save_script]{save_script()}} \cr
+Read the data \tab \code{\link[=read_survey_file]{read_survey_file()}}, \code{\link[=read_acs_pums]{read_acs_pums()}}, \code{\link[=read_cps_ipums]{read_cps_ipums()}}, \code{\link[=set_data_source]{set_data_source()}} \cr
+Create variables \tab \code{\link[=apply_mutate]{apply_mutate()}}, \code{\link[=check_variables]{check_variables()}} \cr
+Keep some records or variables \tab \code{\link[=apply_subset]{apply_subset()}}, \code{\link[=write_survey_file]{write_survey_file()}} \cr
+Describe the weights and standard errors \tab \code{\link[=design_taylor]{design_taylor()}}, \code{\link[=design_replicate]{design_replicate()}}, \code{\link[=design_acs]{design_acs()}},
+\code{\link[=design_asec]{design_asec()}}, \code{\link[=as_survey_design]{as_survey_design()}} \cr
+Make a table \tab \code{\link[=estimate_table]{estimate_table()}}, \code{\link[=as_grid]{as_grid()}}, \code{\link[=add_estimates]{add_estimates()}} \cr
+Run any function of the survey package \tab \code{\link[=estimate_survey]{estimate_survey()}} \cr
+Save the results and the script \tab \code{\link[=write_estimates]{write_estimates()}}, \code{\link[=save_script]{save_script()}} \cr
 }
 }
 
 \section{Data in the package}{
 
-\link{acs_example} and \link{cps_example} are made-up survey records for the examples. \link{az_puma_crosswalk}, \link{cps_gvf},
-\link{cps_npop} and \link{cps_layouts} are public reference tables. The package has no real survey records.
+\link{acs_example} and \link{cps_example} are made-up survey records for the examples. The package has no real survey
+records.
 }
 
 \examples{
+# acs_example has the raw codes of an ACS PUMS person file; the mutate
+# statements make the groups of the table from them
 x <- estimate_table(
   acs_example,
-  rows      = "County",
+  rows      = "AgeGroup",
+  cols      = "RaceEth",
   statistic = "mean",
   variable  = "Degree",
+  design    = design_acs(),
+  year      = "YEAR",
   filter    = "AGEP >= 25 & AGEP <= 64",
   mutate    = "
-    County = az_puma_group(PUMA, YEAR, 'County'),
+    AgeGroup = if_else(AGEP < 45, '25 to 44', '45 to 64'),
+    # HISP 2 to 24 is a Hispanic origin; RAC1P is race
+    RaceEth = case_when(
+      HISP > 1   ~ 'Hispanic',
+      RAC1P == 1 ~ 'White',
+      TRUE       ~ 'Another group'
+    ),
+    # SCHL 20 and up: associate degree or higher
     Degree = as.numeric(SCHL >= 20)
   "
 )
@@ -63,11 +77,11 @@ Useful links:
 
 }
 \author{
-\strong{Maintainer}: Hedberg \email{maintainer@example.com}
+\strong{Maintainer}: Hedberg \email{hedbergec@gmail.com}
 
 Authors:
 \itemize{
-  \item Hedberg \email{maintainer@example.com}
+  \item Hedberg \email{hedbergec@gmail.com}
 }
 
 }

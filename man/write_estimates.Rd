@@ -2,12 +2,12 @@
 % Please edit documentation in R/export.R
 \name{write_estimates}
 \alias{write_estimates}
-\title{Save a table to Excel, with the script that made it}
+\title{Save results to Excel, with the script that made them}
 \usage{
 write_estimates(x, file, title = NULL, script = TRUE, overwrite = FALSE)
 }
 \arguments{
-\item{x}{Result of \code{\link[=estimate_table]{estimate_table()}} or \code{\link[=add_estimates]{add_estimates()}}.}
+\item{x}{Result of \code{\link[=estimate_table]{estimate_table()}}, \code{\link[=add_estimates]{add_estimates()}} or \code{\link[=estimate_survey]{estimate_survey()}}.}
 
 \item{file}{Path of the workbook. It should end in \code{.xlsx}.}
 
@@ -21,19 +21,33 @@ write_estimates(x, file, title = NULL, script = TRUE, overwrite = FALSE)
 The paths of the files written, invisibly.
 }
 \description{
-Writes an Excel workbook, and an R script with the same name that ends in \code{.R}. The workbook has:
+Writes an Excel workbook, and an R script with the same name that ends in \code{.R}.
 }
 \details{
+For a table from \code{\link[=estimate_table]{estimate_table()}} or \code{\link[=add_estimates]{add_estimates()}} the workbook has:
 \itemize{
-\item one sheet for each analysis variable, with blocks for the estimates, standard errors,
-relative standard errors, margins of error, N and weighted N of every year;
+\item one sheet for each value of the cells, laid out like the table, with a block for each analysis variable and
+year: \code{Estimates}, \verb{Standard errors}, \verb{CI lower}, \verb{CI upper}, \verb{Relative SE} (standard error / estimate),
+\verb{Margins of error}, \verb{Design effects}, \code{N} (the survey records behind each estimate), \verb{Weighted N}, \code{Clusters}
+(for designs with clusters), and \code{Flags} (the flags each cell meets);
 \item \verb{All cells}: one row per cell, with the flags;
 \item \code{About}: the statistic, the weights and the records included;
 \item \code{Script}: the R code that makes the table again.
 }
+
+For a result of \code{\link[=estimate_survey]{estimate_survey()}} it has \code{Results} (the tidy table), \code{Output} (what the 'survey' package
+prints), \code{About} and \code{Script}.
 }
 \examples{
-x <- estimate_table(acs_example, rows = "SEX", statistic = "mean", variable = "AGEP")
-files <- write_estimates(x, tempfile(fileext = ".xlsx"), title = "Mean age by sex")
+# Share of 16 to 24 year olds neither working nor in school, by state
+x <- estimate_table(
+  acs_example, rows = "STATE", statistic = "mean", variable = "Disconnected",
+  design = design_acs(), year = "YEAR", filter = "AGEP >= 16 & AGEP <= 24",
+  mutate = "
+    # ESR 3 unemployed, 6 not in labor force. SCH 1 not enrolled; 2 and 3 enrolled.
+    Disconnected = as.numeric(ESR \%in\% c(3, 6) & SCH == 1)
+  "
+)
+files <- write_estimates(x, tempfile(fileext = ".xlsx"), title = "Made-up data")
 files
 }

@@ -1,11 +1,20 @@
 # surveytablemaker
 
-Make tables of survey estimates and their standard errors in R, either in a point-and-click app or in code.
+A wrapper for the R [survey](https://cran.r-project.org/package=survey) package, from reading a file to a finished
+result, in code, in a point-and-click app, or in [JASP](https://jasp-stats.org).
 
-You say what the rows are, what the columns are, and what to estimate, using
-[dplyr](https://dplyr.tidyverse.org) `mutate()` statements. The package runs the
-[survey](https://cran.r-project.org/package=survey) package for every cell. It gives you a table, an Excel file,
-and an **R script that makes the same table again**.
+* **Create variables** with [dplyr](https://dplyr.tidyverse.org) `mutate()` statements.
+* **Keep records and variables**, and save the prepared data as a CSV file.
+* **Describe the sample design** once: strata, clusters, finite population corrections, or replicate weights of
+  any kind.
+* **Make tables** of row groups against column groups, for several years, with the estimate, standard error,
+  confidence interval, relative standard error, margin of error, design effect, N and weighted N of every cell.
+* **Run any other function** of the survey package, such as regression models and tests.
+* **Get an R script, with comments, that makes every result again.**
+
+> **Please note:** this package was vibe coded: written with an AI coding assistant and checked with tests, but not
+> reviewed line by line. It comes with **no warranty** of any kind, under the [MIT license](LICENSE.md). Check your
+> results before you rely on them.
 
 ![The app, with a table made from the example data](man/figures/app.png)
 
@@ -13,32 +22,19 @@ and an **R script that makes the same table again**.
 
 ## Install
 
-You need R 4.1 or later. In the R console:
+1. Install [R](https://cran.r-project.org) (version 4.1 or later).
+2. Open R and run these two lines:
 
-```r
-install.packages(c("devtools", "remotes"))
-devtools::install_github("hedbergec/surveytablemaker")
-```
+   ```r
+   install.packages("remotes")
+   remotes::install_github("hedbergec/surveytablemaker")
+   ```
 
-To also install the user guide, which `vignette("surveytablemaker")` opens:
+3. To update later, run the second line again.
 
-```r
-devtools::install_github("hedbergec/surveytablemaker", build_vignettes = TRUE, dependencies = TRUE)
-```
-
-To update later, run the same line again. If R asks whether to update other packages, you can choose "None".
-
-Versions of devtools from 2.5.0 on warn that `install_github()` is deprecated. The installation still works, and
-you can ignore the warning. The replacement that devtools recommends is:
-
-```r
-install.packages("pak")
-pak::pak("hedbergec/surveytablemaker")
-```
-
-If the installation stops with an error about build tools, install
-[Rtools](https://cran.r-project.org/bin/windows/Rtools/) on Windows, or run `xcode-select --install` in the
-Terminal on a Mac, and try again.
+If R asks whether to update other packages, you can choose "None". If the installation stops with an error about
+build tools, install [Rtools](https://cran.r-project.org/bin/windows/Rtools/) on Windows, or run
+`xcode-select --install` in the Terminal on a Mac, and try again.
 
 ## Use the app
 
@@ -47,73 +43,133 @@ library(surveytablemaker)
 report_survey_estimation()
 ```
 
-1. **Data.** Choose a file, or one of the made-up examples, and press *Load data*.
-2. **Table.** Define row, column and analysis variables, or start from a template. Press *Make table*.
-3. **Save.** Press *Save Excel file and R script*.
+1. **Data.** Type the path of a file, or choose one of the made-up examples, and press *Load data*. Say how the sample
+   was drawn.
+2. **Prepare.** Create variables and keep the records you need. Save the prepared data as a CSV file if you like.
+3. **Table.** Define rows, columns and what to estimate. Press *Make table*.
+4. **Any survey function.** Run `svyglm()`, `svychisq()` or any other function of the survey package.
+5. **Saved tables.** Add or subtract two tables from independent samples.
 
-The app runs on your own computer, and your data stay there.
+Every result can be saved as an Excel file with the R script that makes it again. The app runs on your own
+computer, and your data stay there.
 
 ## Use it in code
 
-`acs_example` is made-up data in the layout of the 2024 American Community Survey (ACS) person file.
+`acs_example` is made-up data in the layout of the American Community Survey (ACS) PUMS person file, for two years
+and six states. It has the raw codes of the real file, so the mutate statements turn codes into groups just as they
+would with real data.
 
 ```r
 library(surveytablemaker)
 
+# Read the data, create variables, and keep two states
+acs <- acs_example                       # with a real file: read_acs_pums("path/to/psam_p04.csv")
+acs <- apply_mutate(acs, "
+  # HISP 2 to 24 is a Hispanic origin; RAC1P is race
+  RaceEth = case_when(
+    HISP > 1   ~ 'Hispanic',
+    RAC1P == 1 ~ 'White',
+    TRUE       ~ 'Another group'
+  )
+  # SCHL 20 and up: associate degree or higher
+  Degree = as.numeric(SCHL >= 20)
+")
+acs <- apply_subset(acs, filter = "STATE %in% c(4, 6)")
+
+# A table: share with a degree, by state and by race and ethnicity, for each year
 x <- estimate_table(
-  acs_example,
-  rows      = "County",
-  cols      = "AgeGroup",
+  acs,
+  rows      = "STATE",
+  cols      = "RaceEth",
   statistic = "mean",
   variable  = "Degree",
-  design    = design_acs(),
-  filter    = "AGEP >= 25 & AGEP <= 64",
-  mutate    = "
-    County   = az_puma_group(PUMA, YEAR, 'County'),
-    AgeGroup = if_else(AGEP < 45, '25 to 44', '45 to 64'),
-    Degree   = as.numeric(SCHL >= 20)
-  "
+  design    = design_acs(),             # 80 replicate weights
+  year      = "YEAR",                   # each year is its own sample
+  filter    = "AGEP >= 25 & AGEP <= 64" # estimate for this subgroup
 )
 
-as_grid(x)                           # estimates
-as_grid(x, "se")                     # standard errors
-write_estimates(x, "degrees.xlsx")   # saves degrees.xlsx and degrees.R
+as_grid(x)                              # estimates
+as_grid(x, "se")                        # standard errors
+write_estimates(x, "degrees.xlsx")      # saves degrees.xlsx and degrees.R
+
+# Any other function of the survey package: a logistic regression and a test
+fit <- estimate_survey(
+  acs, fun = "svyglm", formula = Degree ~ RaceEth + AGEP, family = quasibinomial(),
+  design = design_acs(), year = "YEAR", filter = "AGEP >= 25 & AGEP <= 64",
+  then = "regTermTest(fit, ~RaceEth)"
+)
+fit
+save_script(fit, "degree_model.R")
 ```
 
-For your own data, replace `acs_example` with `read_acs_pums("path/to/psam_p04.csv")`.
+## Sample designs
 
-## Which surveys
-
-| Data | Design | Standard errors |
+| Your data have | Use | Standard errors |
 |---|---|---|
-| ACS PUMS person files, any state | `design_acs()` | 80 successive difference replicate weights |
-| CPS basic monthly files from IPUMS | `design_cps_gvf()` | Bureau of Labor Statistics generalized variance function |
+| Strata, clusters, finite population corrections, weights (any of them) | `design_taylor()` | Taylor series linearization |
+| Replicate weights | `design_replicate()` | successive difference, JK1, JKn, JK2, BRR, Fay, bootstrap and others |
+| ACS PUMS person files | `design_acs()` | 80 successive difference replicate weights |
 | CPS March supplement (ASEC) from IPUMS | `design_asec()` | 160 successive difference replicate weights |
-| Other files with replicate weights | `design_replicate()` | JK1, BRR, Fay, bootstrap and others |
-| Files with strata and clusters | `design_taylor()` | Taylor linearization |
-| Any design made with the survey package | pass the design object | as the survey package computes them |
+| A design made with the survey package | pass the design object | as the survey package computes them |
 
-Statistics: proportions, means, percent distributions, totals, counts, medians and other quantiles, ratios, and any
-function that works with `survey::svyby()`.
+Check your survey's documentation, for each year you use, for the right settings.
+
+## Statistics
+
+In tables: proportions and means, percent distributions, totals, counts, medians and other quantiles, ratios,
+variances, and any function that works with `survey::svyby()`, such as `svyciprop()` with its interval methods.
+
+With `estimate_survey()`: any function of the survey package whose arguments are a formula and a design, such as
+`svyglm()`, `svychisq()`, `svyttest()`, `svyolr()`, `svycoxph()`, `svyquantile()` or `svyby()`, followed by any code
+that uses the result, such as `regTermTest()` or `svycontrast()`.
+
+## Use it in JASP
+
+The same features are available in [JASP](https://jasp-stats.org) as a module called **Survey Tables**.
+
+1. Install [JASP](https://jasp-stats.org/download/) and [R](https://cran.r-project.org) (version 4.1 or later).
+2. Open R and run this one line. It installs everything and then shows the folder to use in JASP:
+
+   ```r
+   source("https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/jaspSurveyTableMaker/install.R")
+   ```
+
+   Copy the folder it prints. (If it stops with a message about build tools, install
+   [Rtools](https://cran.r-project.org/bin/windows/Rtools/) on Windows, or run `xcode-select --install` in the Terminal
+   on a Mac, and run the line again.)
+3. In JASP, open the menu (the three lines at the top left) and go to *Preferences > Advanced*. Tick
+   *Developer mode*, paste the folder into *Development module*, and type `jaspSurveyTableMaker` as the module name.
+4. Click the **+** at the top right of JASP and choose *Install Developer Module*. A **Survey Tables** button
+   appears.
+
+To update, run the line in step 2 again, then click the refresh button next to the module in JASP's **+** menu.
+More about the module is in its [README](jaspSurveyTableMaker/README.md).
 
 ## Good to know
 
-* **No cells are hidden.** Every cell has its standard error, relative standard error, margin of error, N and
-  weighted N. Flags mark cells that may be unreliable, and you decide what to publish.
-* **Arizona geography.** `az_puma_group()` groups Arizona PUMAs into counties with the right boundaries for each survey year. The
-  same PUMA code can mean a different place before and after 2022.
-* **Standard errors for CPS basic monthly files are approximate.** The parameters are national, and can give standard errors that are
-  too small for one state.
-* **Run the app only on your own computer.** It runs the R code typed into its boxes, so do not put it on a public server.
-* **Do not commit survey files to this repository.** IPUMS does not allow redistribution. `.gitignore` blocks the usual file types.
+* **No cells are hidden.** Every cell has its standard error, N and weighted N. Flags mark cells that may be
+  unreliable, and you decide what to publish.
+* **Keep records, or estimate for a subgroup?** `apply_subset()` drops records before the design is made, which is
+  right for whole parts of the sample, such as other states. For a subgroup, such as adults, use the `filter` of
+  `estimate_table()` or `estimate_survey()`: it keeps the whole design.
+* **Run the app only on your own computer.** It runs the R code typed into its boxes, so do not put it on a public
+  server.
+* **Do not commit survey files to this repository.** IPUMS does not allow redistribution. `.gitignore` blocks the usual
+  file types.
 
 ## Help
 
 ```r
 help(package = "surveytablemaker")       # every help page
-?report_survey_estimation                # the app
-?estimate_table                          # tables in code, with examples
+?estimate_table                          # tables, with examples
+?estimate_survey                         # any survey function
+?design_taylor                           # sample designs
 vignette("surveytablemaker")             # user guide
 ```
 
 Report problems at <https://github.com/hedbergec/surveytablemaker/issues>.
+
+## License
+
+MIT. See [LICENSE.md](LICENSE.md). This software is provided "as is", without warranty of any kind. It was vibe coded with an
+AI coding assistant; check your results.

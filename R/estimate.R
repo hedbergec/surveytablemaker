@@ -1,8 +1,8 @@
 #' Make a table of survey estimates
 #'
 #' Runs [survey::svyby()] for every combination of a row variable, a column variable and a year,
-#' and collects the results in one data frame. Every cell comes with its standard error,
-#' relative standard error, margin of error, unweighted N, weighted N and information-only
+#' and collects the results in one data frame. Every cell comes with its standard error, confidence interval,
+#' relative standard error, margin of error, design effect, unweighted N, weighted N and information-only
 #' flags. No cells are suppressed.
 #'
 #' @section Statistics:
@@ -12,16 +12,35 @@
 #' | `"percent"` | Share in each category of a categorical variable | [survey::svymean()] |
 #' | `"total"` | Weighted sum | [survey::svytotal()] |
 #' | `"count"` | Number of people: the sum of the weights. No variable is needed | [survey::svytotal()] |
+#' | `"row_proportion"`, `"row_percent"` | Share of the row group that is in the column group: each row adds to 1 (or 100) within each block of columns. No variable is needed | [survey::svymean()] |
+#' | `"col_proportion"`, `"col_percent"` | Share of the column group that is in the row group: each column adds to 1 (or 100) within each block of rows. No variable is needed | [survey::svymean()] |
 #' | `"median"`, `"quantile"` | Quantile of the weighted distribution, `qrule = "math"` | [survey::svyquantile()] |
 #' | `"ratio"` | Weighted sum of `variable` divided by weighted sum of `denominator` | [survey::svyratio()] |
-#' | a function | Whatever it estimates | Any function that works with [survey::svyby()], such as [survey::svyvar()] |
+#' | `"variance"` | Population variance | [survey::svyvar()] |
+#' | a function, or its name | Whatever it estimates, one number per cell | Any function that works with [survey::svyby()], such as [survey::svyciprop()] or [survey::svyvar()]; its other arguments go in `...` or `args` |
 #'
-#' With replicate weights, the standard error of a quantile comes from computing the quantile with each replicate weight
-#' (`interval.type = "quantile"`).
+#' With replicate weights, the standard error of a quantile comes from computing the quantile with each replicate
+#' weight (`interval.type = "quantile"`).
+#'
+#' @section Row and column proportions:
+#' A row proportion is the weighted share of a row group's members that are in a column group, estimated as a
+#' subgroup (domain) of the whole design, with its standard error. In the total column it is 1, and the total row
+#' has the shares of everyone. Column proportions are the same with rows and columns switched. Records missing the row
+#' or the column variable are left out of that block. The percent versions are the proportions, standard errors and
+#' intervals times 100. A share of zero is an estimate, so such cells are shown with N = 0.
+#'
+#' @section Confidence intervals:
+#' Intervals are the estimate plus and minus the margin of error, as [stats::confint()] gives them for the 'survey'
+#' package. For proportions, `ci_method` can instead name a method of [survey::svyciprop()], such as `"logit"` or
+#' `"beta"`, which keep the interval between 0 and 1.
 #'
 #' @section Missing values:
 #' Records with a missing value in the analysis variable are left out of the cell and its N.
 #' Records with a missing row or column group are left out of that variable's cells, but stay in the total.
+#'
+#' @section Several years or samples:
+#' When `year` names a variable, each of its values is a separate sample: each gets its own design and its own
+#' cells. Use it for files of several years stacked together.
 #'
 #' @section Flags:
 #' The flags are information for your own decision about which cells to publish. They mark a
@@ -32,37 +51,57 @@
 #'   [survey::svydesign()] or [survey::svrepdesign()].
 #' @param rows,cols Names of the variables that define the rows and columns. Several variables
 #'   are stacked: each gets its own block of rows or columns.
-#' @param statistic One of the statistics below, or a function.
+#' @param statistic One of the statistics below, or a function of the 'survey' package or its name.
 #' @param variable Names of the variables to analyze. Each gets its own table.
+#' @param ... Other arguments for `statistic` when it is a function, such as `method = "beta"` for
+#'   [survey::svyciprop()].
+#' @param args The same as `...`, typed as text, such as `"method = 'beta'"`.
 #' @param denominator Name of the denominator variable for `"ratio"`.
-#' @param design A description such as [design_acs()]. Not used when `data` is a design object.
-#' @param filter Condition that selects the records to include, as text, such as
+#' @param design A description such as [design_taylor()] or [design_replicate()]. Not used when `data` is a design
+#'   object.
+#' @param filter Condition that selects the records to estimate for, as text, such as
 #'   `"AGEP >= 25 & AGEP <= 64"`. The design is made first and then subset, so the sample design stays whole.
 #' @param mutate Mutate statements as text, applied first. See [apply_mutate()].
-#' @param year Name of the survey year variable, or `NULL` for none. When `data` is a data
-#'   frame, each year is treated as a separate sample with its own design.
+#' @param year Name of a variable whose values are separate samples, such as the survey year, or `NULL`.
 #' @param row_total,col_total Labels for a row and a column with everyone, or `NULL` for none.
 #' @param prob Quantile to estimate when `statistic = "quantile"`.
-#' @param conf_level Confidence level for the margin of error. Census and BLS use 90 percent.
+#' @param conf_level Confidence level of the intervals and the margin of error. The Census Bureau publishes
+#'   90 percent margins of error.
+#' @param ci_method `"wald"`, or a method of [survey::svyciprop()] for intervals of proportions.
 #' @param progress Optional function called with a fraction and a message as the work proceeds.
-#' @param ... Passed to the 'survey' function when `statistic` is a function.
 #' @return A data frame of class `survey_estimates` with one row per cell.
-#' @seealso [as_grid()] to lay the cells out as a table, [write_estimates()] to save them, and
-#'   [report_survey_estimation()] to do all of this in an app.
+#' @seealso [as_grid()] to lay the cells out as a table, [write_estimates()] to save them,
+#'   [estimate_survey()] for any other function of the 'survey' package, and [report_survey_estimation()] to do all
+#'   of this in an app.
 #' @examples
-#' # acs_example is made-up data in the layout of the 2024 ACS PUMS person file
+#' # acs_example is made-up data in the layout of the ACS PUMS person file.
+#' # The mutate statements turn its raw codes into the rows, columns and statistic.
 #' x <- estimate_table(
 #'   acs_example,
-#'   rows      = "Sex",
-#'   cols      = "AgeGroup",
+#'   rows      = "State",
+#'   cols      = c("RaceEth", "Sex"),
 #'   statistic = "mean",
-#'   variable  = "AABetter",
+#'   variable  = "Degree",
 #'   design    = design_acs(),
-#'   filter    = "AGEP >= 25",
+#'   filter    = "AGEP >= 25 & AGEP <= 64",
+#'   year      = "YEAR",
 #'   mutate    = "
-#'     Sex      = if_else(SEX == 1, 'Male', 'Female'),
-#'     AgeGroup = if_else(AGEP < 65, '25 to 64', '65 and over'),
-#'     AABetter = as.numeric(SCHL >= 20)
+#'     # State FIPS codes
+#'     State = factor(STATE, levels = c(4, 6, 8, 32, 35, 49),
+#'                    labels = c('Arizona', 'California', 'Colorado', 'Nevada', 'New Mexico', 'Utah')),
+#'
+#'     # Race and ethnicity from two questions. Hispanic people can be of any race,
+#'     # so Hispanic origin comes first. HISP: 1 not Hispanic, 2 to 24 a Hispanic origin.
+#'     RaceEth = case_when(
+#'       HISP > 1       ~ 'Hispanic',
+#'       RAC1P == 1     ~ 'White',
+#'       RAC1P == 2     ~ 'Black',
+#'       TRUE           ~ 'Another group'
+#'     ),
+#'     Sex = if_else(SEX == 1, 'Male', 'Female'),
+#'
+#'     # SCHL 20 associate's degree, 21 bachelor's, 22 to 24 graduate degrees
+#'     Degree = as.numeric(SCHL >= 20)
 #'   "
 #' )
 #' x
@@ -70,32 +109,35 @@
 #' as_grid(x, "se")
 #'
 #' # The same cell, straight from the survey package
-#' des <- as_survey_design(acs_example, design_acs())
-#' survey::svymean(~I(SCHL >= 20), subset(des, AGEP >= 25))
+#' des <- as_survey_design(acs_example[acs_example$YEAR == 2024, ], design_acs())
+#' survey::svymean(~I(SCHL >= 20), subset(des, AGEP >= 25 & AGEP <= 64))
 #'
-#' # Start from a design object, and use another function from the survey package
-#' library(survey)
-#' data(api)
-#' schools <- svydesign(id = ~dnum, weights = ~pw, data = apiclus1, fpc = ~fpc)
-#' as_grid(estimate_table(schools, rows = "stype", statistic = "mean", variable = "api00"))
-#' as_grid(estimate_table(schools, rows = "stype", statistic = svyvar, variable = "api00"))
+#' # Any function that works with svyby(): here a proportion with a logit interval
+#' estimate_table(acs_example, rows = "SEX", statistic = "svyciprop", variable = "Degree",
+#'                method = "logit", design = design_acs(), year = "YEAR",
+#'                mutate = "Degree = as.numeric(SCHL >= 20)")
+#'
+#' # Strata and finite population corrections (data from the survey package)
+#' data(api, package = "survey")
+#' as_grid(estimate_table(apistrat, rows = "stype", statistic = "mean", variable = "api00",
+#'                        design = design_taylor("pw", strata = "stype", fpc = "fpc")))
 #' @export
 estimate_table <- function(data, rows = NULL, cols = NULL,
-                           statistic = c("mean", "percent", "total", "count", "median", "quantile", "ratio"),
-                           variable = NULL, denominator = NULL,
-                           design = design_acs(), filter = NULL, mutate = NULL,
-                           year = "YEAR", row_total = "Total", col_total = "Total",
-                           prob = 0.5, conf_level = 0.90, progress = NULL, ...) {
-  data_name <- paste(deparse(substitute(data)), collapse = " ")
-  fun_name <- paste(deparse(substitute(statistic)), collapse = " ")
-  fun <- NULL
-  if (is.function(statistic)) {
-    fun <- statistic
-    statistic <- "function"
-  } else {
-    statistic <- match.arg(statistic)
-  }
+                           statistic = c("mean", "percent", "total", "count", "row_proportion", "col_proportion",
+                                         "row_percent", "col_percent", "median", "quantile", "ratio", "variance"),
+                           variable = NULL, ..., args = NULL, denominator = NULL, design = NULL, filter = NULL,
+                           mutate = NULL, year = NULL, row_total = "Total", col_total = "Total", prob = 0.5,
+                           conf_level = 0.95, ci_method = "wald", progress = NULL) {
+  data_name <- paste(trimws(deparse(substitute(data))), collapse = " ")
+  stat <- resolve_statistic(statistic, paste(deparse(substitute(statistic)), collapse = " "))
+  statistic <- stat$name
+  fun <- stat$fun
   if (statistic == "median") prob <- 0.5
+  ci_method <- match.arg(ci_method, c("wald", "logit", "likelihood", "asin", "beta", "mean", "xlogit"))
+
+  # Other arguments for a function: those given in ... and those typed in `args`
+  extra_code <- c(dots_code(substitute(list(...))), lapply(parse_args(args), deparse_code))
+  extra <- c(list(...), lapply(parse_args(args), eval, envir = survey_env()))
 
   # `ready` is the user's own design object, if there is one; `data` is always a data frame
   ready <- NULL
@@ -105,65 +147,72 @@ estimate_table <- function(data, rows = NULL, cols = NULL,
     design <- new_design(method = "ready", weight = NULL,
                          label = paste("Design object from the survey package:", class(ready)[1]))
   }
+  if (is.null(design)) {
+    stop("Give a design, such as design_taylor(\"weight\"), design_replicate() or design_acs(). See ?design_taylor.",
+         call. = FALSE)
+  }
   if (!is.null(mutate)) data <- apply_mutate(data, mutate)
   source <- attr(data, "stm_recipe")
   data <- as.data.frame(data)
-  if (is.null(ready)) check_design(design, data)
-  year_arg <- year
-  if (!is.null(year) && !(year %in% names(data))) year <- NULL
+  check_design(design, data)
+  keep <- filter_rows(data, filter %||% "")
+  if (!any(keep)) stop("The filter leaves no records.", call. = FALSE)
+  year <- check_year(year, data, keep)
 
   # What save_script() needs to make this table again. Arguments left at their defaults are not written.
   recipe <- list(
-    kind = "table", source = source$source, source_note = source$note, mutate = source$mutate,
-    data_name = data_name, ready = !is.null(ready),
-    args = recipe_args(list(
-      rows = rows, cols = cols,
-      statistic = if (is.null(fun)) statistic else as.name(fun_name),
-      variable = if (statistic != "count") variable, denominator = denominator,
-      design = if (is.null(ready)) as.name(design$code),
-      filter = if (!is.null(filter) && has_code(filter)) paste(filter, collapse = "\n"),
-      year = if (!identical(year_arg, "YEAR")) year_arg %||% as.name("NULL"),
-      row_total = if (!identical(row_total, "Total")) row_total %||% as.name("NULL"),
-      col_total = if (!identical(col_total, "Total")) col_total %||% as.name("NULL"),
-      prob = if (statistic == "quantile") prob,
-      conf_level = if (conf_level != 0.90) conf_level,
-      ...
-    ))
+    kind = "table", source = source$source, source_note = source$note, steps = source$steps,
+    data_name = data_name, ready = !is.null(ready), design = design,
+    args = c(
+      recipe_args(list(
+        rows = rows, cols = cols,
+        statistic = if (statistic == "function") stat$code else statistic,
+        variable = if (!(statistic %in% no_variable_statistics)) variable, denominator = denominator,
+        filter = if (!is.null(filter) && has_code(filter)) as_code_string(filter),
+        year = year,
+        row_total = if (!identical(row_total, "Total")) row_total %||% as.name("NULL"),
+        col_total = if (!identical(col_total, "Total")) col_total %||% as.name("NULL"),
+        prob = if (statistic == "quantile") prob,
+        conf_level = if (conf_level != 0.95) conf_level,
+        ci_method = if (ci_method != "wald") ci_method
+      )),
+      extra_code
+    )
   )
 
-  if (statistic == "count") {
+  if (statistic %in% no_variable_statistics) {
     data[[".everyone"]] <- 1
     variable <- ".everyone"
   }
-  check_request(data, rows, cols, variable, denominator, statistic, design, row_total, col_total, prob)
-
-  keep <- filter_rows(data, filter)
-  if (!any(keep)) stop("The filter leaves no records.", call. = FALSE)
+  share <- statistic %in% c("row_proportion", "col_proportion", "row_percent", "col_percent")
+  scale <- if (statistic %in% c("row_percent", "col_percent")) 100 else 1
+  check_request(data, rows, cols, variable, denominator, statistic, row_total, col_total, prob)
 
   row_sets <- group_sets(data, rows, row_total)
-  # As in the Arizona attainment tables, the total is the last row and the first column
+  # The total is the last row and the first column
   col_sets <- group_sets(data, cols, col_total)
   col_sets <- col_sets[order(names(col_sets) != "(total)")]
   years <- if (is.null(year)) NA else sort(unique(data[[year]][keep]))
+  proportion <- statistic %in% c("percent", "row_proportion", "col_proportion") || statistic == "function" && identical(stat$code, "svyciprop") ||
+    (statistic == "mean" && all(vapply(variable, function(v) is_binary(data[[v]][keep]), logical(1))))
+  use_ciprop <- ci_method != "wald" && statistic == "mean" && proportion
 
   jobs <- length(years) * length(row_sets) * length(col_sets) * length(variable)
   done <- 0
   out <- list()
 
-  for (yr in years) {
+  with_lonely_psu(design, for (yr in years) {
     in_year <- if (is.na(yr)) rep(TRUE, nrow(data)) else data[[year]] %in% yr
 
     # A design holding only row numbers. The variables for each block are added in fit_block().
     if (is.null(ready)) {
       des <- as_survey_design(data[in_year, , drop = FALSE], design)
+      use_year <- keep[in_year]
     } else {
       des <- ready
-      in_year_or_all <- in_year
+      use_year <- keep & in_year
       in_year <- rep(TRUE, nrow(data))
     }
-    use_year <- if (is.null(ready)) keep[in_year] else keep & in_year_or_all
-    months <- if (design$method == "gvf") length(unique(data[[design$month]][in_year])) else 1
-    gvf <- if (design$method == "gvf") gvf_setup(design, months, yr) else NULL
 
     for (v in variable) {
       for (r in names(row_sets)) {
@@ -173,16 +222,17 @@ estimate_table <- function(data, rows = NULL, cols = NULL,
             progress(done / jobs, paste(c(if (!is.na(yr)) yr, r, "by", k), collapse = " "))
           }
           cells <- fit_block(
-            des, use_year, statistic, fun, prob,
+            des, use_year, statistic, fun, prob, extra, conf_level, use_ciprop, ci_method,
             y = data[[v]][in_year],
             z = if (statistic == "ratio") data[[denominator]][in_year] else NULL,
-            row = row_sets[[r]][in_year], col = col_sets[[k]][in_year], ...
+            row = row_sets[[r]][in_year], col = col_sets[[k]][in_year]
           )
           if (is.null(cells)) next
-          if (!is.null(gvf)) cells <- gvf_se(cells, gvf, statistic, months, row_total, col_total)
-
           cells$year <- yr
-          cells$variable <- if (statistic == "count") "People" else if (statistic == "percent") paste0(v, ": ", cells$category) else v
+          cells$variable <- switch(statistic,
+            count = "Count", row_proportion = "Row proportions", col_proportion = "Column proportions",
+            row_percent = "Row percents", col_percent = "Column percents",
+            percent = paste0(v, ": ", cells$category), v)
           cells$category <- NULL
           cells$row_var <- r
           cells$col_var <- k
@@ -190,22 +240,24 @@ estimate_table <- function(data, rows = NULL, cols = NULL,
         }
       }
     }
-  }
+  })
 
   out <- do.call(rbind, out)
   if (is.null(out)) stop("No cell has any records.", call. = FALSE)
 
-  # Census and BLS print 1.645 for 90 percent
-  z <- if (conf_level == 0.90) 1.645 else stats::qnorm(1 - (1 - conf_level) / 2)
+  if (scale != 1) {
+    for (v in c("estimate", "se", "ci_lower", "ci_upper")) out[[v]] <- scale * out[[v]]
+  }
+  z <- stats::qnorm(1 - (1 - conf_level) / 2)
   out$rse <- ifelse(out$estimate == 0, NA, out$se / abs(out$estimate))
   out$moe <- z * out$se
-
-  proportion <- statistic == "percent" ||
-    (statistic == "mean" && all(vapply(variable, function(v) is_binary(data[[v]][keep]), logical(1))))
-  out <- add_flags(out, proportion)
+  wald <- is.na(out$ci_lower)
+  out$ci_lower[wald] <- out$estimate[wald] - out$moe[wald]
+  out$ci_upper[wald] <- out$estimate[wald] + out$moe[wald]
+  out <- add_flags(out, proportion || scale == 100, scale = scale)
 
   first <- c("year", "variable", "row_var", "row", "col_var", "col",
-             "estimate", "se", "rse", "moe", "N", "weighted_N")
+             "estimate", "se", "ci_lower", "ci_upper", "rse", "moe", "deff", "N", "weighted_N")
   out <- out[, c(first, setdiff(names(out), first))]
   rownames(out) <- NULL
 
@@ -213,29 +265,87 @@ estimate_table <- function(data, rows = NULL, cols = NULL,
     out,
     class           = c("survey_estimates", "data.frame"),
     statistic       = statistic,
+    statistic_code  = stat$code,
     prob            = prob,
     denominator     = denominator,
     proportion      = proportion,
+    percent         = scale == 100,
     conf_level      = conf_level,
+    ci_method       = if (use_ciprop) ci_method else "wald",
     design          = design$label,
-    monthly_average = design$method == "gvf",
     filter          = filter,
+    filter_label    = filter_label(filter),
     row_levels      = level_order(row_sets),
     col_levels      = level_order(col_sets),
     recipe          = recipe
   )
 }
 
+# The statistic as a name, the function that computes it (for "function"), and its code for scripts
+resolve_statistic <- function(statistic, code) {
+  builtin <- c("mean", "percent", "total", "count", "row_proportion", "col_proportion", "row_percent", "col_percent",
+               "median", "quantile", "ratio", "variance")
+  if (is.function(statistic)) {
+    return(list(name = "function", fun = statistic, code = sub("^survey::", "", code)))
+  }
+  if (!is.character(statistic) || length(statistic) == 0) stop("`statistic` must be a name or a function.", call. = FALSE)
+  statistic <- statistic[1]
+  if (statistic %in% builtin) {
+    return(list(name = statistic, fun = NULL, code = statistic))
+  }
+  list(name = "function", fun = find_function(statistic), code = statistic)
+}
+
+# A function named in text: in the survey package, in stats or dplyr, or in the user's session
+find_function <- function(name) {
+  name <- trimws(sub("^survey::", "", name))
+  fun <- get0(name, envir = survey_env(), mode = "function")
+  if (is.null(fun)) {
+    stop("There is no function called `", name, "`. Check the spelling, such as svyciprop or svyglm.", call. = FALSE)
+  }
+  fun
+}
+
+# Statistics that need no analysis variable
+no_variable_statistics <- c("count", "row_proportion", "col_proportion", "row_percent", "col_percent")
+
 # Arguments as R code. Names hold code that is written as it is.
 recipe_args <- function(args) {
   args <- args[!vapply(args, is.null, logical(1))]
-  lapply(args, function(a) if (is.name(a)) as.character(a) else code_value(a))
+  lapply(args, function(a) if (is.name(a)) as.character(a) else if (inherits(a, "code_string")) a else code_value(a))
+}
+
+# The code of arguments given in ...
+dots_code <- function(call) {
+  exprs <- as.list(call)[-1]
+  lapply(exprs, deparse_code)
+}
+
+deparse_code <- function(expr) paste(trimws(deparse(expr, width.cutoff = 500L)), collapse = " ")
+
+# Text written into a script as a string that keeps its lines and comments
+as_code_string <- function(text) {
+  text <- paste(text, collapse = "\n")
+  structure(code_string(text), class = "code_string")
+}
+
+check_year <- function(year, data, keep = rep(TRUE, nrow(data))) {
+  if (!is.null(year) && nzchar(year)) {
+    if (!(year %in% names(data))) stop("Not in the data: ", year, ".", call. = FALSE)
+    if (anyNA(data[[year]])) stop("`", year, "` is missing for some records.", call. = FALSE)
+    return(year)
+  }
+  found <- names(data)[tolower(names(data)) == "year"]
+  if (length(found) > 0 && length(unique(data[[found[1]]][keep])) > 1) {
+    warning("The data have several values of ", found[1], ". If each is a separate sample, give year = \"",
+            found[1], "\", so that each is estimated with its own design.", call. = FALSE)
+  }
+  NULL
 }
 
 # ---- Checks and groups --------------------------------------------------------------------
 
-check_request <- function(data, rows, cols, variable, denominator, statistic, design,
-                          row_total, col_total, prob) {
+check_request <- function(data, rows, cols, variable, denominator, statistic, row_total, col_total, prob) {
   unknown <- setdiff(c(rows, cols, variable, denominator), names(data))
   if (length(unknown) > 0) {
     stop("Not in the data: ", paste(unknown, collapse = ", "),
@@ -258,17 +368,6 @@ check_request <- function(data, rows, cols, variable, denominator, statistic, de
     } else if (!is.numeric(data[[v]]) && !is.logical(data[[v]])) {
       stop("`", v, "` is not a number. Use statistic = \"percent\" for the share in each category, or create a ",
            "0/1 variable, such as `InGroup = as.numeric(", v, " == \"a category\")`.", call. = FALSE)
-    }
-  }
-  if (design$method == "gvf") {
-    if (!(statistic %in% c("mean", "percent", "total", "count"))) {
-      stop("The CPS generalized variance function does not cover this statistic. ",
-           "Use a mean, percent, total or count.", call. = FALSE)
-    }
-    binary <- vapply(variable, function(v) statistic == "percent" || is_binary(data[[v]]), logical(1))
-    if (!all(binary)) {
-      stop("The CPS generalized variance function covers proportions and counts. `", variable[!binary][1],
-           "` must be 0/1 or TRUE/FALSE.", call. = FALSE)
     }
   }
   invisible(TRUE)
@@ -297,14 +396,14 @@ level_order <- function(sets) {
 
 # ---- One block: one analysis variable, one row variable, one column variable, one year -----
 
-fit_block <- function(des, use, statistic, fun, prob, y, z, row, col, ...) {
+fit_block <- function(des, use, statistic, fun, prob, extra, conf_level, use_ciprop, ci_method, y, z, row, col) {
   use <- use & !is.na(row) & !is.na(col) & !is.na(y)
   if (!is.null(z)) use <- use & !is.na(z)
   if (!any(use)) return(NULL)
 
   categories <- NULL
   if (statistic == "percent") {
-    y <- if (is.factor(y)) y else factor(y)
+    y <- if (is.factor(y)) droplevels(y) else factor(y)
     categories <- levels(y)
     # svymean() needs at least two categories
     if (length(categories) == 1) y <- rep(1, length(y))
@@ -318,17 +417,29 @@ fit_block <- function(des, use, statistic, fun, prob, y, z, row, col, ...) {
 
   # Subset the design, not the data
   des <- des[use, ]
+  if (statistic %in% c("row_proportion", "col_proportion", "row_percent", "col_percent")) {
+    cells <- share_cells(des, across = substr(statistic, 1, 3))
+    return(cell_counts(cells, des, row, col, use))
+  }
+  with_deff <- statistic %in% c("mean", "percent", "total")
+  if (statistic == "function" && identical(fun, survey::svyciprop)) {
+    # Keep svyciprop's own interval, at the table's confidence level
+    if (is.null(extra$vartype)) extra$vartype <- c("se", "ci")
+    if (is.null(extra$level)) extra$level <- conf_level
+  }
 
   # survey warns when a replicate weight sums to zero in a small cell and drops that replicate.
   # Such cells have few records, which N and the flags show.
   fit <- suppressWarnings(switch(statistic,
-    mean = , percent = survey::svyby(~.y, ~.row + .col, des, survey::svymean),
-    total = , count  = survey::svyby(~.y, ~.row + .col, des, survey::svytotal),
+    mean = , percent = survey::svyby(~.y, ~.row + .col, des, survey::svymean, deff = TRUE),
+    total            = survey::svyby(~.y, ~.row + .col, des, survey::svytotal, deff = TRUE),
+    count            = survey::svyby(~.y, ~.row + .col, des, survey::svytotal),
     ratio            = survey::svyby(~.y, ~.row + .col, des, survey::svyratio, denominator = ~.z),
+    variance         = survey::svyby(~.y, ~.row + .col, des, survey::svyvar),
     median = , quantile = survey::svyby(
       ~.y, ~.row + .col, des, survey::svyquantile, quantiles = prob, qrule = "math",
       interval.type = if (inherits(des, "svyrep.design")) "quantile" else "mean", ci = TRUE),
-    "function"       = survey::svyby(~.y, ~.row + .col, des, fun, ...)
+    "function"       = do.call(survey::svyby, c(list(~.y, ~.row + .col, des, fun), extra))
   ))
 
   estimate <- as.vector(stats::coef(fit))
@@ -339,10 +450,30 @@ fit_block <- function(des, use, statistic, fun, prob, y, z, row, col, ...) {
     stop("The function must return one estimate for each group.", call. = FALSE)
   }
 
-  cells <- groups[rep(seq_len(nrow(groups)), times), ]
+  cells <- groups[rep(seq_len(nrow(groups)), times), , drop = FALSE]
   if (!is.null(categories)) cells$category <- rep(categories, each = nrow(groups))
   cells$estimate <- estimate
   cells$se <- se
+  cells$ci_lower <- NA_real_
+  cells$ci_upper <- NA_real_
+  cells$deff <- NA_real_
+  if (with_deff) {
+    d <- as.vector(as.matrix(survey::deff(fit)))
+    cells$deff <- ifelse(is.finite(d), d, NA_real_)
+  }
+  if (all(c("ci_l", "ci_u") %in% names(fit)) && times == 1) {
+    cells$ci_lower <- as.vector(fit$ci_l)
+    cells$ci_upper <- as.vector(fit$ci_u)
+  }
+
+  # Intervals for proportions from svyciprop()
+  if (use_ciprop) {
+    ci <- suppressWarnings(survey::svyby(~.y, ~.row + .col, des, survey::svyciprop, method = ci_method,
+                                         level = conf_level, vartype = "ci"))
+    at <- match(paste(cells$row, cells$col), paste(ci$.row, ci$.col))
+    cells$ci_lower <- ci$ci_l[at]
+    cells$ci_upper <- ci$ci_u[at]
+  }
 
   # When everyone in a cell has the same value, rounding in the sums can leave a proportion of
   # 1 - 1e-16 or a standard error of 1e-17. Make them exact, so that the flags see them.
@@ -351,75 +482,73 @@ fit_block <- function(des, use, statistic, fun, prob, y, z, row, col, ...) {
     cells$estimate[near] <- round(cells$estimate[near])
   }
   cells$se[!is.na(cells$se) & cells$se < 1e-12 * pmax(abs(cells$estimate), 1)] <- 0
+  cell_counts(cells, des, row, col, use)
+}
 
-  # N and weighted N of each cell
+# Shares of the row groups (across = "row") or column groups (across = "col") of one block, from svymean() of the
+# other variable's categories within each group
+share_cells <- function(des, across) {
+  by <- droplevels(factor(des$variables[[if (across == "row") ".row" else ".col"]]))
+  of <- droplevels(factor(des$variables[[if (across == "row") ".col" else ".row"]]))
+  categories <- levels(of)
+  if (length(categories) == 1) {
+    # Everyone in the group is in the one category, such as the total column
+    cells <- data.frame(by = levels(by), of = categories, estimate = 1, se = 0, deff = NA_real_)
+  } else {
+    des$variables$.of <- of
+    des$variables$.by <- by
+    fit <- suppressWarnings(survey::svyby(~.of, ~.by, des, survey::svymean, deff = TRUE))
+    groups <- as.character(fit$.by)
+    d <- as.vector(as.matrix(survey::deff(fit)))
+    cells <- data.frame(by = rep(groups, length(categories)), of = rep(categories, each = length(groups)),
+                        estimate = as.vector(stats::coef(fit)), se = as.vector(as.matrix(survey::SE(fit))),
+                        deff = ifelse(is.finite(d), d, NA_real_))
+  }
+  out <- if (across == "row") data.frame(row = cells$by, col = cells$of) else data.frame(row = cells$of, col = cells$by)
+  out$estimate <- cells$estimate
+  out$se <- cells$se
+  out$ci_lower <- NA_real_
+  out$ci_upper <- NA_real_
+  out$deff <- cells$deff
+  near <- abs(out$estimate - round(out$estimate)) < 1e-12
+  out$estimate[near] <- round(out$estimate[near])
+  out$se[!is.na(out$se) & out$se < 1e-12] <- 0
+  out
+}
+
+# N, weighted N and number of clusters of each cell. A cell can have no records, such as a share of zero.
+cell_counts <- function(cells, des, row, col, use) {
   cell_id <- paste(row[use], col[use], sep = "\r")
   w <- as.vector(stats::weights(des, "sampling"))
-  n <- tapply(w, cell_id, length)
-  weighted_n <- tapply(w, cell_id, sum)
   at <- paste(cells$row, cells$col, sep = "\r")
-  cells$N <- as.vector(n[at])
-  cells$weighted_N <- as.vector(weighted_n[at])
+  zero <- function(x) ifelse(is.na(x), 0, x)
+  cells$N <- zero(as.vector(tapply(w, cell_id, length)[at]))
+  cells$weighted_N <- zero(as.vector(tapply(w, cell_id, sum)[at]))
+  clusters <- cluster_ids(des)
+  if (!is.null(clusters)) {
+    cells$N_clusters <- zero(as.vector(tapply(clusters, cell_id, function(x) length(unique(x)))[at]))
+  }
+  rownames(cells) <- NULL
   cells
 }
 
-# ---- CPS generalized variance function ----------------------------------------------------
-
-# Parameters for one year of data
-gvf_setup <- function(design, months, yr) {
-  npop <- design$npop$npop[match(yr, design$npop$year)]
-  if (is.na(npop)) {
-    stop("There is no population total for ", if (is.na(yr)) "data without a year" else yr,
-         ". Add it with design_cps_gvf(npop = ...). See ?cps_npop.", call. = FALSE)
+# The first-stage cluster of each record in a design with clusters, within its stratum; NULL without clusters
+cluster_ids <- function(des) {
+  if (!inherits(des, "survey.design2") || is.null(des$cluster)) {
+    return(NULL)
   }
-  p <- design$params
-  list(
-    npop = npop,
-    ab   = p$alpha + p$beta * npop,
-    f    = if (months >= 11) p$f_yearly else if (months >= 3) p$f_quarterly else rep(1, nrow(p)),
-    params = p
-  )
-}
-
-# Replace the standard errors of a block and turn sums over months into monthly averages
-gvf_se <- function(cells, gvf, statistic, months, row_total, col_total) {
-  i <- gvf_row(cells, gvf$params, gvf$f^2 * gvf$ab, row_total, col_total)
-  cells$weighted_N <- cells$weighted_N / months
-
-  if (statistic %in% c("mean", "percent")) {
-    p <- cells$estimate
-    variance <- gvf$ab[i] / cells$weighted_N * p * (1 - p)
-  } else {
-    cells$estimate <- cells$estimate / months
-    x <- cells$estimate
-    variance <- gvf$ab[i] * (x - x^2 / gvf$npop)
+  ids <- des$cluster[[1]]
+  if (!anyDuplicated(ids)) {
+    return(NULL)                         # each record is its own cluster
   }
-  cells$se <- gvf$f[i] * sqrt(pmax(variance, 0))
-  cells$gvf_group <- gvf$params$group[i]
-  cells
-}
-
-# Which row of the parameter table each cell uses
-gvf_row <- function(cells, params, size, row_total, col_total) {
-  known <- strsplit(tolower(paste(params$group, params$also, sep = "|")), "|", fixed = TRUE)
-  lookup <- stats::setNames(rep(seq_along(known), lengths(known)), unlist(known))
-  by_col <- lookup[tolower(cells$col)]
-  by_row <- lookup[tolower(cells$row)]
-  total <- which(params$group == "Total")
-  highest <- which.max(size)
-
-  in_total_col <- if (is.null(col_total)) rep(FALSE, nrow(cells)) else cells$col == col_total
-  i <- ifelse(in_total_col,
-              ifelse(is.na(by_row), total, by_row),
-              ifelse(is.na(by_col), highest, by_col))
-  unname(i)
+  paste(des$strata[[1]], ids, sep = "\r")
 }
 
 # ---- Flags --------------------------------------------------------------------------------
 
-add_flags <- function(x, proportion, rse_limit = 0.25, n_limit = 30) {
+add_flags <- function(x, proportion, rse_limit = 0.25, n_limit = 30, scale = 1) {
   x$flag_rse <- !is.na(x$rse) & x$rse >= rse_limit
-  x$flag_extreme <- proportion & !is.na(x$estimate) & (x$estimate <= 0.02 | x$estimate >= 0.98)
+  x$flag_extreme <- proportion & !is.na(x$estimate) & (x$estimate <= 0.02 * scale | x$estimate >= 0.98 * scale)
   x$flag_se_zero <- is.na(x$se) | x$se == 0
   x$flag_small_n <- x$N < n_limit
   x

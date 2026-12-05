@@ -2,38 +2,41 @@
 % Please edit documentation in R/tables.R
 \name{add_estimates}
 \alias{add_estimates}
-\title{Add two tables of independent estimates}
+\title{Add or subtract two tables of independent estimates}
 \usage{
-add_estimates(a, b, label = "Sum")
+add_estimates(a, b, label = "Sum", operation = c("sum", "difference"))
 }
 \arguments{
 \item{a, b}{Results of \code{\link[=estimate_table]{estimate_table()}}, each with one analysis variable.}
 
 \item{label}{Name of the new estimate.}
+
+\item{operation}{\code{"sum"} for a + b, or \code{"difference"} for a - b.}
 }
 \value{
 A \code{survey_estimates} data frame. The columns that end in \verb{_a} and \verb{_b} have the two parts. \code{N} is the smaller
 of the two N. The relative standard error flag is also set when either part has it.
 }
 \description{
-Adds matching cells of two tables that come from independent samples. The standard error is
-the square root of the sum of the squared standard errors. The Arizona postsecondary
-attainment table is made this way: the share with a degree from the ACS plus the share with a certificate or license and no
-degree from the CPS.
+Combines matching cells of two tables that come from independent samples, such as two surveys or two years of
+one survey. The standard error is the square root of the sum of the squared standard errors, for a sum and for a
+difference.
 }
 \details{
-Cells match when they have the same year, row label and column label. Cells found in only one table are
-dropped. The sum of two proportions from different samples can be larger than 1.
+Cells match when they have the same row label, column label and year. When each table has a single year, the
+years need not match: that is how two years are subtracted, or two surveys of different years added. Cells found
+in only one table are dropped. The sum of two proportions from different samples can be larger than 1.
 }
 \examples{
-degree <- estimate_table(
-  acs_example, statistic = "mean", variable = "Degree", filter = "AGEP >= 25 & AGEP <= 64",
-  mutate = "Degree = as.numeric(SCHL >= 20)"
+# Share with a bachelor's degree, and share with an associate degree, from one sample.
+# Both are from the same sample, so for a real sum use one 0/1 variable instead;
+# this example shows the mechanics with two years, which are independent samples.
+make <- function(yr) estimate_table(
+  acs_example, cols = "SEX", statistic = "mean", variable = "Degree", design = design_acs(),
+  filter = paste("AGEP >= 25 & YEAR ==", yr), mutate = "Degree = as.numeric(SCHL >= 20)"
 )
-certificate <- estimate_table(
-  cps_example, statistic = "mean", variable = "CertNoDegree",
-  design = design_cps_gvf(), filter = "AGE >= 25 & AGE <= 64",
-  mutate = "CertNoDegree = as.numeric(PROFCERT == 2 & EDUC < 91)"
-)
-add_estimates(degree, certificate, label = "Degree or certificate")
+change <- add_estimates(make(2024), make(2023), label = "Change from 2023 to 2024",
+                        operation = "difference")
+as_grid(change)
+as_grid(change, "se")
 }

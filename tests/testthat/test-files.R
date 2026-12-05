@@ -1,5 +1,5 @@
 test_that("ACS files are stacked even when the state name and a code's type change", {
-  base <- acs_example[1:50, setdiff(names(acs_example), "YEAR")]
+  base <- acs_example[acs_example$YEAR == 2024, setdiff(names(acs_example), "YEAR")][1:50, ]
   older <- base
   older$SERIALNO <- sub("^2024", "2021", older$SERIALNO)
   names(older)[names(older) == "STATE"] <- "ST"
@@ -29,7 +29,7 @@ test_that("fixed-width files use the layout and drop supplement records", {
   expect_equal(nrow(read_cps_ipums(file, layout = layout, state = 4)), 2)
   wrong <- transform(layout, start = start + 1, end = end + 1)
   expect_error(read_cps_ipums(file, layout = wrong), "column positions do not fit")
-  expect_error(read_cps_ipums(file), "not known")
+  expect_error(read_cps_ipums(file), "Give the DDI file")
 })
 
 test_that("files that are missing or of the wrong kind give plain messages", {
@@ -41,11 +41,39 @@ test_that("files that are missing or of the wrong kind give plain messages", {
   expect_equal(read_survey_file(f)$a, 1)
 })
 
+test_that("other kinds of files are read", {
+  d <- data.frame(a = 1:3, b = c("x", "y", NA))
+  f <- tempfile(fileext = ".tsv")
+  utils::write.table(d, f, sep = "\t", row.names = FALSE, na = "")
+  expect_equal(read_survey_file(f)$a, 1:3)
+  f <- tempfile(fileext = ".rds")
+  saveRDS(d, f)
+  expect_equal(read_survey_file(f), d, ignore_attr = TRUE)
+  expect_match(attr(read_survey_file(f), "stm_recipe")$source, "read_survey_file(", fixed = TRUE)
+  expect_error(read_survey_file(tempfile(fileext = ".json")), "File not found")
+})
+
 test_that("the workbook has the tables, the cells and the script", {
-  x <- estimate_table(acs_example, rows = "SEX", statistic = "mean", variable = c("AGEP", "PINCP"))
+  x <- estimate_table(acs_example, rows = "SEX", statistic = "mean", variable = c("AGEP", "PINCP"),
+                      design = design_acs(), year = "YEAR")
   f <- tempfile(fileext = ".xlsx")
   write_estimates(x, f, title = "Test")
-  expect_equal(openxlsx::getSheetNames(f), c("AGEP", "PINCP", "All cells", "About", "Script"))
+  expect_equal(openxlsx::getSheetNames(f),
+               c("Estimates", "Standard errors", "CI lower", "CI upper", "Relative SE", "Margins of error",
+                 "Design effects", "N", "Weighted N", "Flags", "All cells", "About", "Script"))
   cells <- openxlsx::read.xlsx(f, "All cells")
   expect_equal(cells$estimate, x$estimate)
+  # The first block of the RSE and N sheets is AGEP in 2023, laid out like the table
+  rse <- openxlsx::read.xlsx(f, "Relative SE", rows = 9:12)
+  expect_equal(rse$Total, as_grid(x, "rse", year = 2023, variable = "AGEP")$Total)
+  n <- openxlsx::read.xlsx(f, "N", rows = 9:12)
+  expect_equal(n$Total, as_grid(x, "N", year = 2023, variable = "AGEP")$Total)
+})
+
+test_that("the workbook of any survey function has the results and the output", {
+  x <- estimate_survey(acs_example, "svymean", formula = ~AGEP, design = design_acs(), filter = "YEAR == 2024")
+  f <- tempfile(fileext = ".xlsx")
+  write_estimates(x, f)
+  expect_equal(openxlsx::getSheetNames(f), c("Results", "Output", "About", "Script"))
+  expect_equal(openxlsx::read.xlsx(f, "Results", startRow = 3)$estimate, x$results$estimate)
 })
