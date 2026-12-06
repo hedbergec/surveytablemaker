@@ -4,36 +4,34 @@
 
 SurveyFunction <- function(jaspResults, dataset = NULL, options, ...) {
   compute <- c(.stmDataOptions, .stmDesignOptions, .stmFunctionOptions)
-  ready <- .stmReady(options) && !is.null(.stmBlank(options$formula))
+  .stmApply(jaspResults, options)
 
-  if (!ready) {
-    intro <- createJaspHtml(text = gettext(paste(
-      "Say where the data are and how the sample was drawn, choose a function of the survey package, and type its",
-      "formula, such as <code>Degree ~ Female + AGEP</code> for <code>svyglm</code> or <code>~ SEX + SCH</code> for",
-      "<code>svychisq</code>. Other arguments, such as <code>family = quasibinomial()</code>, go in 'Other arguments'."
-    )), title = gettext("Any Survey Function"))
-    intro$dependOn(compute)
-    jaspResults[["intro"]] <- intro
-    return()
-  }
+  # The function is run only when Run is pressed, and its results kept until it is pressed again
+  done <- .stmOnPress(jaspResults, "stateFunction", options, "runNow", compute, function() .stmRunFunction(options))
+  .stmStatus(jaspResults, done, options, compute, gettext("Any Survey Function"), gettext(paste(
+    "Say where the data are and how the sample was drawn, choose a function of the survey package, and type its",
+    "formula, such as <code>Degree ~ Female + AGEP</code> for <code>svyglm</code> or <code>~ SEX + SCH</code> for",
+    "<code>svychisq</code>. Other arguments, such as <code>family = quasibinomial()</code>, go in 'Other arguments'.",
+    "Press <b>Apply</b> to see the prepared data, and <b>Run</b> to run the function."
+  )))
+  result <- done$result
+  if (is.null(result)) return()
 
-  result <- .stmFunctionState(jaspResults, options, compute)
-  .stmResultsTable(jaspResults, result, compute)
+  .stmResultsTable(jaspResults, result)
   if (isTRUE(options$showOutput)) {
     lines <- unlist(lapply(names(result$output), function(n) c(if (n != "All") paste("====", n, "===="), result$output[[n]], "")))
-    html <- .stmPre(lines, gettext("Output of the survey package"), c(compute, "showOutput"))
+    html <- .stmPre(lines, gettext("Output of the survey package"), c("runNow", "showOutput"))
     html$position <- 2
     jaspResults[["output"]] <- html
   }
-  if (isTRUE(options$showScript)) .stmScriptHtml(jaspResults, result, c(compute, "showScript"), position = 10)
-  .stmSave(jaspResults, options, result, compute, position = 11)
+  if (isTRUE(options$showScript)) .stmScriptHtml(jaspResults, result, position = 10)
+  .stmSave(jaspResults, options, done, position = 11)
   return()
 }
 
-.stmFunctionState <- function(jaspResults, options, compute) {
-  if (!is.null(jaspResults[["stateFunction"]])) {
-    return(jaspResults[["stateFunction"]]$object)
-  }
+.stmRunFunction <- function(options) {
+  if (!.stmReady(options)) .quitAnalysis(gettext("Type the path of the data file, under Data."))
+  if (is.null(.stmBlank(options$formula))) .quitAnalysis(gettext("Type the formula, under Survey Function."))
   warnings <- character()
   result <- .stmTry(withCallingHandlers({
     data <- .stmPrepare(options)
@@ -49,20 +47,17 @@ SurveyFunction <- function(jaspResults, dataset = NULL, options, ...) {
     invokeRestart("muffleWarning")
   }))
   attr(result, "jasp_warnings") <- unique(warnings)
-  state <- createJaspState(result)
-  state$dependOn(compute)
-  jaspResults[["stateFunction"]] <- state
   result
 }
 
-.stmResultsTable <- function(jaspResults, result, compute) {
+.stmResultsTable <- function(jaspResults, result) {
   r <- result$results
   if (all(is.na(r$year))) r$year <- NULL
   r <- r[, vapply(r, function(x) !all(is.na(x)), logical(1)), drop = FALSE]
   level <- paste0(100 * attr(result, "conf_level"), "%")
 
   table <- createJaspTable(title = attr(result, "call_text"))
-  table$dependOn(compute)
+  table$dependOn("runNow")
   table$position <- 1
   titles <- c(year = gettext("Year"), part = "", term = "", estimate = gettext("Estimate"), se = gettext("SE"),
               ci_lower = gettext("Lower"), ci_upper = gettext("Upper"), statistic = gettext("Statistic"),

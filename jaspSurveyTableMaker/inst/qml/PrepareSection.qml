@@ -52,4 +52,18 @@ Section
 			fieldWidth:			380
 		}
 	}
+
+	// Apply flips the hidden check box applyNow; the data are prepared only then
+	Button
+	{
+		id:		applyButton
+		label:	qsTr("Apply: prepare the data and show them")
+		info:	qsTr("Reads the data, creates the variables and keeps the records, then shows the number of records, the first records and counts of the new variables. Nothing is estimated.")
+		onClicked:
+		{
+			applyButton.forceActiveFocus();		// the box being typed in keeps what was typed
+			applyNow.checked = !applyNow.checked
+		}
+	}
+	CheckBox { id: applyNow; name: "applyNow"; visible: false }
 }

@@ -159,6 +159,8 @@ The same features are available in [JASP](https://jasp-stats.org) as a module ca
 **To update**, or after you update JASP (a new JASP can come with a new version of R), run the line in step 3 again
 and install the new file.
 
+In the module, nothing is estimated until you press **Run**; **Apply** prepares the data and shows them first.
+
 If you have R and want the R package too, the lines in [Install](#install) above can install both: choose the JASP
 module when asked, and the script runs step 3 for you with JASP's R. Then do steps 4 and 5.
 

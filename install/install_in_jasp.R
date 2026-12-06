@@ -99,6 +99,33 @@ local({
     file.copy(list.files(source_dir, full.names = TRUE, all.files = TRUE, no.. = TRUE), dest, recursive = TRUE)
   }
 
+  # ---- 3b. On a Mac: point the downloaded packages at JASP's R ----
+  # CRAN's Mac packages look for R in /Library/Frameworks, where the usual R is installed, which JASP users need not
+  # have. JASP's own packages look for it inside the JASP app. The location is written inside each package's compiled
+  # file (.so); it is replaced with the location in the JASP app, which is shorter, so the file keeps its layout.
+  # macOS then needs the file signed again; codesign comes with every Mac.
+  if (Sys.info()[["sysname"]] == "Darwin") {
+    old_prefix <- charToRaw("/Library/Frameworks/R.framework/")
+    new_prefix <- "@executable_path/../Frameworks/R.framework/Resources/lib/"
+    unlink(Sys.glob(file.path(staging, ours, "libs", "*.dSYM")), recursive = TRUE)   # debugging files, not needed
+    for (so in Sys.glob(file.path(staging, ours, "libs", "*.so"))) {
+      bytes <- readBin(so, "raw", file.info(so)$size)
+      starts <- grepRaw(old_prefix, bytes, fixed = TRUE, all = TRUE)
+      if (length(starts) == 0) next
+      for (at in starts) {
+        end <- at
+        while (bytes[end] != as.raw(0)) end <- end + 1               # the name ends at the first zero byte
+        old_name <- rawToChar(bytes[at:(end - 1)])
+        new_name <- paste0(new_prefix, basename(old_name))           # e.g. libR.dylib, libRblas.dylib
+        if (nchar(new_name) > nchar(old_name)) stop("Cannot relink ", so, call. = FALSE)
+        bytes[at:(end - 1)] <- c(charToRaw(new_name), rep(as.raw(0), nchar(old_name) - nchar(new_name)))
+      }
+      writeBin(bytes, so)
+      status <- system2("codesign", c("--force", "--sign", "-", shQuote(so)), stdout = FALSE, stderr = FALSE)
+      if (status != 0) stop("macOS could not sign ", so, " again.", call. = FALSE)
+    }
+  }
+
   # ---- 4. The module file, made with JASP's own tool ----
   manager <- file.path(modules, "Tools", "jaspModuleBundleManager_library")
   if (!dir.exists(file.path(manager, "jaspModuleBundleManager"))) {

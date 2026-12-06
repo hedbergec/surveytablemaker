@@ -13,6 +13,7 @@ table_options <- function() {
   options$filter <- "AGEP >= 25"
   options$createVariables <- "# state names\nState = if_else(STATE == 4, 'Arizona', 'California')\nDegree = as.numeric(SCHL >= 20)"
   options$filePath <- "C:/data/acs_two_states.csv"
+  options$runNow <- TRUE            # as if Run had been pressed
   options
 }
 
@@ -57,11 +58,35 @@ test_that("Survey Table explains a mistake", {
   options <- table_options()
   options$rows <- "Nope"
   results <- jaspTools::runAnalysis("SurveyTable", data, options, view = FALSE, quiet = TRUE)
-  expect_match(results$results$errorMessage, "Not in the data: Nope")
+  expect_match(results$results$status$error$errorMessage, "Not in the data: Nope")
+})
+
+test_that("Survey Table estimates nothing until Run is pressed", {
+  options <- table_options()
+  options$runNow <- FALSE
+  results <- jaspTools::runAnalysis("SurveyTable", data, options, view = FALSE, quiet = TRUE)
+  expect_null(results$results$tables)
+  expect_match(results$results$status$rawtext %||% results$results$status$text, "Run")
+})
+
+test_that("Apply shows the prepared data and counts of the new variables", {
+  options <- table_options()
+  options$runNow <- FALSE
+  options$applyNow <- TRUE
+  options$keepRecords <- "STATE == 4"
+  results <- jaspTools::runAnalysis("SurveyTable", data, options, view = FALSE, quiet = TRUE)
+  prepared <- results$results$prepared$collection
+  summary <- prepared$prepared_summary$rawtext %||% prepared$prepared_summary$text
+  expect_match(summary, format(sum(data$STATE == 4), big.mark = ","), fixed = TRUE)
+  expect_match(summary, "New variables: State, Degree", fixed = TRUE)
+  expect_length(prepared$prepared_first$data, 10)
+  expect_false(is.null(prepared$prepared_count_Degree))
+  expect_null(results$results$tables)
 })
 
 test_that("Any Survey Function runs svyglm and a test on it", {
   options <- jaspTools::analysisOptions("SurveyFunction")
+  options$runNow <- TRUE
   options$design <- "acs"
   options$formula <- "Degree ~ Female + AGEP"
   options$args <- "family = quasibinomial()"

@@ -6,34 +6,31 @@
 
 SurveyTable <- function(jaspResults, dataset = NULL, options, ...) {
   compute <- c(.stmDataOptions, .stmDesignOptions, .stmTableOptions)
-  ready <- .stmReady(options) &&
-    (options$statistic %in% c("count", "row_proportion", "row_percent", "col_proportion", "col_percent") ||
-       !is.null(.stmNames(options$variables)))
+  .stmApply(jaspResults, options)
 
-  if (!ready) {
-    intro <- createJaspHtml(text = gettext(paste(
-      "Say where the data are, how the sample was drawn, and what to estimate: choose the statistic and type the",
-      "variables to estimate it from. Create new variables with mutate statements, such as",
-      "<code>Degree = as.numeric(SCHL &gt;= 20)</code>, and use them as rows, columns or analysis variables."
-    )), title = gettext("Survey Table"))
-    intro$dependOn(compute)
-    jaspResults[["intro"]] <- intro
-    return()
-  }
+  # The table is made only when Run is pressed, and kept until it is pressed again
+  done <- .stmOnPress(jaspResults, "stateTable", options, "runNow", compute, function() .stmMakeTable(options))
+  .stmStatus(jaspResults, done, options, compute, gettext("Survey Table"), gettext(paste(
+    "Say where the data are, how the sample was drawn, and what to estimate: choose the statistic and type the",
+    "variables to estimate it from. Create new variables with mutate statements, such as",
+    "<code>Degree = as.numeric(SCHL &gt;= 20)</code>, and use them as rows, columns or analysis variables.",
+    "Press <b>Apply</b> to see the prepared data, and <b>Run</b> to make the table."
+  )))
+  result <- done$result
+  if (is.null(result)) return()
 
-  result <- .stmTableState(jaspResults, options, compute)
-  .stmGridTables(jaspResults, options, result, compute)
-  if (isTRUE(options$showAllCells)) .stmAllCells(jaspResults, result, compute)
-  if (isTRUE(options$showCheck)) .stmCheckTables(jaspResults, options)
-  if (isTRUE(options$showScript)) .stmScriptHtml(jaspResults, result, c(compute, "showScript"), position = 10)
-  .stmSave(jaspResults, options, result, compute, position = 11)
+  .stmGridTables(jaspResults, options, result)
+  if (isTRUE(options$showAllCells)) .stmAllCells(jaspResults, result)
+  if (isTRUE(options$showScript)) .stmScriptHtml(jaspResults, result, position = 10)
+  .stmSave(jaspResults, options, done, position = 11)
   return()
 }
 
-.stmTableState <- function(jaspResults, options, compute) {
-  if (!is.null(jaspResults[["stateTable"]])) {
-    return(jaspResults[["stateTable"]]$object)
-  }
+.stmMakeTable <- function(options) {
+  ready <- options$statistic %in% c("count", "row_proportion", "row_percent", "col_proportion", "col_percent") ||
+    !is.null(.stmNames(options$variables))
+  if (!.stmReady(options)) .quitAnalysis(gettext("Type the path of the data file, under Data."))
+  if (!ready) .quitAnalysis(gettext("Type the variables to estimate the statistic from, under Table."))
   warnings <- character()
   result <- .stmTry(withCallingHandlers({
     data <- .stmPrepare(options)
@@ -60,13 +57,10 @@ SurveyTable <- function(jaspResults, dataset = NULL, options, ...) {
     invokeRestart("muffleWarning")
   }))
   attr(result, "jasp_warnings") <- unique(warnings)
-  state <- createJaspState(result)
-  state$dependOn(compute)
-  jaspResults[["stateTable"]] <- state
   result
 }
 
-.stmGridTables <- function(jaspResults, options, result, compute) {
+.stmGridTables <- function(jaspResults, options, result) {
   shown <- list(
     c("showEstimates", "estimate",   gettext("Estimates")),
     c("showSE",        "se",         gettext("Standard errors")),
@@ -82,7 +76,7 @@ SurveyTable <- function(jaspResults, dataset = NULL, options, ...) {
   shown <- Filter(function(s) s[2] == "ci" || (!is.null(result[[s[2]]]) && !all(is.na(result[[s[2]]]))), shown)
 
   container <- createJaspContainer(title = gettext("Tables"))
-  container$dependOn(c(compute, vapply(shown, `[`, "", 1), "showEstimates", "showSE", "showCI", "showRSE", "showMOE",
+  container$dependOn(c("runNow", "showEstimates", "showSE", "showCI", "showRSE", "showMOE",
                        "showDeff", "showN", "showWeightedN", "showClusters", "markFlags"))
   container$position <- 1
   jaspResults[["tables"]] <- container
@@ -191,30 +185,11 @@ SurveyTable <- function(jaspResults, dataset = NULL, options, ...) {
   )
 }
 
-.stmAllCells <- function(jaspResults, result, compute) {
+.stmAllCells <- function(jaspResults, result) {
   cells <- as.data.frame(result)
   if (all(is.na(cells$year))) cells$year <- NULL
   table <- .stmDataTable(cells, gettext("All cells"))
-  table$dependOn(c(compute, "showAllCells"))
+  table$dependOn(c("runNow", "showAllCells"))
   table$position <- 2
   jaspResults[["allCells"]] <- table
-}
-
-.stmCheckTables <- function(jaspResults, options) {
-  if (!is.null(jaspResults[["check"]])) return()
-  container <- createJaspContainer(title = gettext("Counts of the new variables (N, unweighted records)"))
-  container$dependOn(c(.stmDataOptions, "yearVariable", "showCheck"))
-  container$position <- 3
-  jaspResults[["check"]] <- container
-
-  made <- names(.stmTry(surveytablemaker::parse_mutate(options$createVariables %||% "")))
-  if (length(made) == 0) {
-    container[["none"]] <- createJaspHtml(text = gettext("There are no new variables to count. Create them under 'Create Variables and Keep Records'."))
-    return()
-  }
-  data <- .stmTry(.stmPrepare(options))
-  made <- intersect(made, names(data))
-  year <- .stmBlank(options$yearVariable)
-  counts <- .stmTry(surveytablemaker::check_variables(data, made, by = if (!is.null(year) && year %in% names(data)) year))
-  for (v in names(counts)) container[[v]] <- .stmDataTable(counts[[v]], v)
 }

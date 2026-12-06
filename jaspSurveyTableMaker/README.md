@@ -54,6 +54,11 @@ module when asked, and the script runs step 3 for you with JASP's R. Then do ste
 
 ## Use
 
+* **Nothing is estimated until you press Run.** Fill in the boxes, then press **Run** (at the end of the *Table* or
+  *Survey Function* section). The results stay until you press Run again; if you change a setting, a note says that
+  they are out of date. **Apply**, under *Create Variables and Keep Records*, prepares the data and shows the number of
+  records, the first records and counts of the new variables, without estimating anything. The Excel file and R script
+  are saved when Run is pressed.
 * With the data open in JASP, type the path of their file under *Data*, so that the R script can read it. The
   module uses every column, with its original name. Columns that JASP shows as nominal but hold numbers, such as survey
   codes, are used as numbers. A filter set in JASP's data view is applied, but it is not in the R script: add it under

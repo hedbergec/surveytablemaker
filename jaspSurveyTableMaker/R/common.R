@@ -122,6 +122,93 @@
   })
 }
 
+# ---- The Apply and Run buttons ----------------------------------------------------------------
+# JASP runs an analysis again whenever an option changes. Each button flips a hidden check box (applyNow, runNow);
+# the work is done only when its box has changed since the last time, so typing in a box does nothing until the
+# button is pressed. What the button made is kept, with the settings it used, until it is pressed again.
+
+# The work of a button, done when it was pressed; otherwise what it made the last time (NULL before the first time).
+# Gives a list: result, error (the message when the work failed), settings (the options used), and fresh (TRUE when
+# the work was just done).
+.stmOnPress <- function(jaspResults, key, options, button, settings, work) {
+  last <- if (!is.null(jaspResults[[key]])) jaspResults[[key]]$object
+  pressed <- isTRUE(options[[button]])
+  if (is.null(last) && !pressed) return(NULL)                            # never pressed
+  if (!is.null(last) && identical(last$pressed, pressed)) return(c(last, fresh = FALSE))
+  now <- list(pressed = pressed, settings = options[settings], result = NULL, error = NULL)
+  out <- tryCatch(work(), error = function(e) e)
+  if (inherits(out, "error")) now$error <- conditionMessage(out) else now$result <- out
+  jaspResults[[key]] <- createJaspState(now)                             # no dependencies: kept until the next press
+  c(now, fresh = TRUE)
+}
+
+# TRUE when the options have changed since the button was pressed
+.stmChanged <- function(done, options, settings) {
+  !is.null(done) && !identical(done$settings, options[settings])
+}
+
+# A note at the top: what to do first, the error of the last press, or that the settings have changed
+.stmStatus <- function(jaspResults, done, options, settings, title, intro) {
+  if (is.null(done)) {
+    html <- createJaspHtml(text = intro, title = title)
+    html$dependOn("runNow")
+  } else if (!is.null(done$error)) {
+    html <- createJaspTable(title = title)
+    html$setError(done$error)
+    html$dependOn("runNow")
+  } else if (.stmChanged(done, options, settings)) {
+    html <- createJaspHtml(text = gettext("The settings have changed since the results below were made. Press <b>Run</b> to make them again."),
+                           elementType = "p")
+    html$dependOn(c("runNow", settings))
+  } else {
+    return()
+  }
+  html$position <- 0
+  jaspResults[["status"]] <- html
+}
+
+# Apply: prepare the data and show what came out, without estimating anything
+.stmApply <- function(jaspResults, options) {
+  done <- .stmOnPress(jaspResults, "stateApply", options, "applyNow", c(.stmDataOptions, "yearVariable"), function() {
+    data <- .stmTry(.stmPrepare(options))
+    made <- intersect(names(.stmTry(surveytablemaker::parse_mutate(options$createVariables %||% ""))), names(data))
+    year <- .stmBlank(options$yearVariable)
+    counts <- if (length(made) > 0) {
+      .stmTry(surveytablemaker::check_variables(data, made, by = if (!is.null(year) && year %in% names(data)) year))
+    }
+    shown <- utils::head(c(made, setdiff(names(data), made)), 15)
+    list(records = nrow(data), variables = names(data), made = made, counts = counts,
+         first = as.data.frame(utils::head(data[, shown, drop = FALSE], 10)))
+  })
+  if (is.null(done)) return()
+
+  container <- createJaspContainer(title = gettext("Prepared data"))
+  container$dependOn(c("applyNow", .stmDataOptions, "yearVariable"))
+  container$position <- 3
+  jaspResults[["prepared"]] <- container
+  if (!is.null(done$error)) {
+    table <- createJaspTable(title = gettext("The data could not be prepared"))
+    table$setError(done$error)
+    container[["error"]] <- table
+    return()
+  }
+  p <- done$result
+  container[["summary"]] <- createJaspHtml(text = paste0(
+    gettextf("%1$s records and %2$s variables.", format(p$records, big.mark = ","), length(p$variables)), " ",
+    if (length(p$made) > 0) gettextf("New variables: %s.", paste(p$made, collapse = ", ")) else
+      gettext("No new variables were made.")
+  ), elementType = "p")
+  first <- .stmDataTable(p$first, gettext("The first 10 records"))
+  if (length(p$variables) > ncol(p$first)) {
+    first$addFootnote(gettextf("Shows the first %1$s of %2$s variables, new variables first.", ncol(p$first),
+                               length(p$variables)))
+  }
+  container[["first"]] <- first
+  for (v in names(p$counts)) {
+    container[[paste0("count_", v)]] <- .stmDataTable(p$counts[[v]], gettextf("Counts of %s (unweighted records)", v))
+  }
+}
+
 # ---- Output --------------------------------------------------------------------------------
 
 .stmEscape <- function(x) {
@@ -138,16 +225,18 @@
   html
 }
 
-.stmScriptHtml <- function(jaspResults, result, dependencies, position) {
+.stmScriptHtml <- function(jaspResults, result, position) {
   if (is.null(result)) return()
   html <- .stmPre(surveytablemaker::table_script(result), gettext("R script that makes these results again"),
-                  dependencies)
+                  c("runNow", "showScript"))
   html$position <- position
   jaspResults[["script"]] <- html
 }
 
-.stmSave <- function(jaspResults, options, result, dependencies, position) {
-  if (!isTRUE(options$saveResults) || is.null(result)) return()
+# Saves the files when Run was just pressed; the note stays until the next press
+.stmSave <- function(jaspResults, options, done, position) {
+  result <- done$result
+  if (!isTRUE(done$fresh) || !isTRUE(options$saveResults) || is.null(result)) return()
   note <- tryCatch({
     folder <- .stmBlank(options$saveFolder) %||% .stmDocuments()
     if (!dir.exists(folder)) stop(gettextf("This folder does not exist: %s", folder))
@@ -157,7 +246,7 @@
     gettextf("Saved %s.", paste(files, collapse = gettext(" and ")))
   }, error = function(e) gettextf("The files were not saved: %s", conditionMessage(e)))
   html <- createJaspHtml(text = .stmEscape(note), title = gettext("Files"))
-  html$dependOn(c(dependencies, "saveResults", "saveFolder", "saveName"))
+  html$dependOn("runNow")
   html$position <- position
   jaspResults[["saved"]] <- html
 }

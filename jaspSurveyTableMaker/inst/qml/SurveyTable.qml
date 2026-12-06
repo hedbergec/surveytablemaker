@@ -141,6 +141,8 @@ Form
 				{ label: qsTr("xlogit"),										value: "xlogit"		}
 			]
 		}
+
+		RunButton { label: qsTr("Run: make the table") }
 	}
 
 	Section
@@ -167,7 +169,6 @@ Form
 			title: qsTr("Also show")
 			CheckBox { name: "markFlags";		label: qsTr("Mark cells that meet a flag");		checked: true }
 			CheckBox { name: "showAllCells";	label: qsTr("All cells, with their flags")		}
-			CheckBox { name: "showCheck";		label: qsTr("Counts of the new variables")		}
 			CheckBox { name: "showScript";		label: qsTr("R script");						checked: true }
 		}
 	}
@@ -181,7 +182,7 @@ Form
 		{
 			name:	"saveResults"
 			label:	qsTr("Save the Excel file and the R script")
-			info:	qsTr("Writes an Excel workbook with every table and every cell, and the R script that makes them again. Files with the same name are replaced.")
+			info:	qsTr("Writes an Excel workbook with every table and every cell, and the R script that makes them again, when Run is pressed. Files with the same name are replaced.")
 
 			FileSelector { name: "saveFolder"; label: qsTr("Folder"); directory: true; placeholderText: qsTr("Empty: your Documents folder"); fieldWidth: 380 }
 			TextField { name: "saveName";	label: qsTr("File name");	defaultValue: "survey_table";						fieldWidth: 200 }

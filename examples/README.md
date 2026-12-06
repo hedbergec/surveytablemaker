@@ -19,7 +19,7 @@ values.
   `YEAR`.
 * **JASP:** in *Survey Tables > Survey Table*, under *Data* choose *A file on this computer* and browse to the file.
   Set *Standard errors from* to *ACS PUMS person files* and the separate-samples variable to `YEAR`. For a first table,
-  type `SEX` as the row variable and `AGEP` under *Estimate the statistic from*.
+  type `SEX` as the row variable and `AGEP` under *Estimate the statistic from*, and press **Run**.
 * **R:** `read_survey_file("examples/acs_example.csv")`.
 
 The files are made again from the package data with:

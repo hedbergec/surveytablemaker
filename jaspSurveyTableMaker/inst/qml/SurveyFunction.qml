@@ -87,6 +87,8 @@ Form
 		}
 
 		CIField { name: "confLevel"; label: qsTr("Confidence level") }
+
+		RunButton { label: qsTr("Run: run the function") }
 	}
 
 	Section
@@ -107,7 +109,7 @@ Form
 		{
 			name:	"saveResults"
 			label:	qsTr("Save the Excel file and the R script")
-			info:	qsTr("Files with the same name are replaced.")
+			info:	qsTr("Saved when Run is pressed. Files with the same name are replaced.")
 
 			FileSelector { name: "saveFolder"; label: qsTr("Folder"); directory: true; placeholderText: qsTr("Empty: your Documents folder"); fieldWidth: 380 }
 			TextField { name: "saveName";	label: qsTr("File name");	defaultValue: "survey_results";						fieldWidth: 200 }
