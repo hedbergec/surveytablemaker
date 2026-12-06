@@ -5,7 +5,8 @@
 #   source("https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/install/install_in_jasp.R")
 #
 # A separate copy of JASP's own R downloads the module and the R packages it needs, ready-built for that R, and packs
-# them, with JASP's own jaspBase, into the file jaspSurveyTableMaker.JASPModule in your Documents folder. JASP's
+# them, with JASP's own jaspBase and the versions of packages JASP itself uses, into the file
+# jaspSurveyTableMaker.JASPModule in your Documents folder. JASP's
 # running session is not changed, and no build tools are needed on Windows or a Mac. Installed with + > Install
 # Module, the module stays installed like any other JASP module.
 #
@@ -53,50 +54,52 @@ local({
   if (length(modules) == 0) stop("JASP's modules were not found. Please run this line in JASP's R console.", call. = FALSE)
   modules <- modules[1]
 
-  # ---- 1. The module and its packages, built for this R ----
-  message("Downloading the module and its packages for R ", getRversion(), ".")
-  .libPaths(c(lib, .Library))
-  if (!requireNamespace("remotes", lib.loc = lib, quietly = TRUE)) {
+  # ---- 1. The packages JASP already has ----
+  # jaspBase and many common packages come with JASP. Its modules keep them in module libraries (links to its packages;
+  # the links must not be followed). The fullest of these is used, so that the module gets exactly the versions JASP's
+  # own analyses use: jaspBase is compiled against them.
+  libs <- dirname(Sys.glob(file.path(modules, "module_libs", "*", "jaspBase")))
+  if (length(libs) == 0) stop("jaspBase, which comes with JASP, was not found.", call. = FALSE)
+  jasp_lib <- normalizePath(libs[which.max(vapply(libs, function(l) length(list.files(l)), 0))], winslash = "/")
+  jasp_libs <- unique(c(jasp_lib, Sys.glob(file.path(modules, "binary_pkgs", "*"))))   # Windows: small libraries
+
+  # ---- 2. The module and the packages JASP does not have, built for this R ----
+  message("Downloading the module and the packages JASP does not have, for R ", getRversion(), ".")
+  .libPaths(c(lib, jasp_libs, .Library))           # packages JASP has are used, not downloaded again
+  if (!requireNamespace("remotes", lib.loc = c(lib, jasp_libs), quietly = TRUE)) {
     utils::install.packages("remotes", lib = lib, quiet = TRUE)
   }
   remotes <- asNamespace("remotes")
   remotes$install_github("hedbergec/surveytablemaker", lib = lib, upgrade = "never", force = TRUE, quiet = TRUE)
-
-  # jaspBase and the packages it needs come from JASP itself. JASP keeps them in module libraries (links to its
-  # packages; the links must not be followed) and, on Windows, in small libraries of their own.
-  found <- Sys.glob(file.path(modules, "module_libs", "*", "jaspBase"))
-  if (length(found) == 0) stop("jaspBase, which comes with JASP, was not found.", call. = FALSE)
-  jasp_libs <- unique(c(normalizePath(dirname(found[1]), winslash = "/"),
-                        Sys.glob(file.path(modules, "binary_pkgs", "*"))))
-  .libPaths(c(lib, jasp_libs, .Library))
   remotes$install_github("hedbergec/surveytablemaker", subdir = "jaspSurveyTableMaker", lib = lib,
                          upgrade = "never", force = TRUE, dependencies = FALSE, quiet = TRUE)
   if (!file.exists(file.path(lib, "jaspSurveyTableMaker", "DESCRIPTION"))) {
     stop("The module could not be installed. The messages above say why.", call. = FALSE)
   }
 
-  # ---- 2. Everything the module needs, in one folder ----
+  # ---- 3. Everything the module needs, in one folder ----
   message("Packing the module.")
   staging <- file.path(tempdir(), "bundle_staging", "jaspSurveyTableMaker")
   unlink(staging, recursive = TRUE)
   dir.create(staging, recursive = TRUE)
   ours <- setdiff(list.files(lib), "remotes")
   for (p in ours) file.copy(file.path(lib, p), staging, recursive = TRUE)
-  jasp_pkgs <- utils::installed.packages(lib.loc = jasp_libs)
-  jasp_pkgs <- jasp_pkgs[!duplicated(jasp_pkgs[, "Package"]), , drop = FALSE]
-  rownames(jasp_pkgs) <- jasp_pkgs[, "Package"]
-  need <- unique(c("jaspBase", unlist(tools::package_dependencies("jaspBase", db = jasp_pkgs,
-                                                                   which = c("Depends", "Imports", "LinkingTo"),
-                                                                   recursive = TRUE))))
-  need <- setdiff(intersect(need, rownames(jasp_pkgs)), c(rownames(utils::installed.packages(lib.loc = .Library)), ours))
-  for (p in need) {
-    source_dir <- normalizePath(file.path(jasp_pkgs[p, "LibPath"], p), winslash = "/")
+  db <- utils::installed.packages(lib.loc = c(lib, jasp_libs))
+  db <- db[!duplicated(db[, "Package"]), , drop = FALSE]
+  rownames(db) <- db[, "Package"]
+  need <- unique(c("jaspBase", ours, unlist(tools::package_dependencies(c("jaspBase", ours), db = db,
+                                                                       which = c("Depends", "Imports", "LinkingTo"),
+                                                                       recursive = TRUE))))
+  base_pkgs <- rownames(utils::installed.packages(lib.loc = .Library))
+  from_jasp <- setdiff(intersect(need, rownames(db)), c(ours, base_pkgs))
+  for (p in from_jasp) {
+    source_dir <- normalizePath(file.path(db[p, "LibPath"], p), winslash = "/")
     dest <- file.path(staging, p)
     dir.create(dest)
     file.copy(list.files(source_dir, full.names = TRUE, all.files = TRUE, no.. = TRUE), dest, recursive = TRUE)
   }
 
-  # ---- 3. The module file, made with JASP's own tool ----
+  # ---- 4. The module file, made with JASP's own tool ----
   manager <- file.path(modules, "Tools", "jaspModuleBundleManager_library")
   if (!dir.exists(file.path(manager, "jaspModuleBundleManager"))) {
     stop("JASP's tool for module files was not found in ", manager, ".", call. = FALSE)
@@ -106,8 +109,16 @@ local({
   out_dir <- normalizePath(out_dir, winslash = "/")
   bundle <- file.path(out_dir, "jaspSurveyTableMaker.JASPModule")
   unlink(bundle)
+  # The manifest needs the version as text, such as "0.2.0", and the version of JASP it was made for
+  info <- c(version = as.character(utils::packageVersion("jaspSurveyTableMaker", lib.loc = lib)))
+  plist <- file.path(modules, "..", "Info.plist")                    # the Mac app's description of itself
+  if (file.exists(plist)) {
+    text <- readLines(plist, warn = FALSE)
+    at <- grep("CFBundleShortVersionString", text)
+    if (length(at) == 1) info["jaspVersion"] <- sub(".*<string>(.*)</string>.*", "\\1", text[at + 1])
+  }
   suppressMessages(jaspModuleBundleManager::createJaspModuleBundle(staging, "jaspSurveyTableMaker", resultdir = out_dir,
-                                                                   packageAll = TRUE))
+                                                                   packageAll = TRUE, includeInManifest = as.list(info)))
   unlink(file.path(out_dir, "jaspSurveyTableMaker_manifest.json"))      # a copy the tool leaves next to the file
   if (!file.exists(bundle)) stop("The module file was not made.", call. = FALSE)
   # The file's name as the system writes it: C:\Users\... on Windows, /Users/... or /home/... elsewhere
@@ -151,8 +162,9 @@ local({
     paste(" ", paste_hint),
     "",
     "To install it in JASP:",
-    "  1. If you used Survey Tables as a developer module before, turn developer mode off: open the menu",
-    "     (three lines, top left) > Preferences > Advanced, and untick 'Developer mode'.",
+    "  1. 'Install Module' is in the + menu only in developer mode. Open the menu (three lines, top left) >",
+    "     Preferences > Advanced, and tick 'Developer mode'. Leave the boxes under 'Development module' empty",
+    "     (clear them if you used Survey Tables as a developer module before).",
     "  2. Click the + at the top right of JASP, and choose 'Install Module'.",
     choose_file,
     "  3. A 'Survey Tables' button appears in the ribbon. It stays installed when you close JASP.",

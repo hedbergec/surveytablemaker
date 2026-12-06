@@ -39,17 +39,18 @@ file with that script, in a folder chosen with *Browse* (your Documents folder i
 
    Wait until it says **Done** (a minute or two). It makes the file `jaspSurveyTableMaker.JASPModule` in your
    Documents folder, built for JASP's own version of R, and copies the file's name for you.
-4. Click the **+** at the top right, choose **Install Module**, and choose that file. A **Survey Tables** button
-   appears in the ribbon, and it stays installed when you close JASP.
-
-If you tried Survey Tables as a developer module before, first turn that off: menu (the three lines at the top
-left) > *Preferences > Advanced* > untick *Developer mode*.
+4. *Install Module* is in the **+** menu only in developer mode: open the menu (the three lines at the top left),
+   go to *Preferences > Advanced*, and tick *Developer mode*. Leave the boxes under *Development module* empty (clear
+   them if you tried Survey Tables as a developer module before).
+5. Click the **+** at the top right, choose **Install Module**, and choose the file. In the file window, paste the
+   file's name: on Windows in the *File name* box; on a Mac press Cmd+Shift+G first; on Linux press Ctrl+L first. A
+   **Survey Tables** button appears in the ribbon, and it stays installed when you close JASP.
 
 **To update**, or after you update JASP (a new JASP can come with a new version of R), run the line in step 3 again
 and install the new file.
 
 If you have R and want the R package too, the lines in the main README's [Install](../README.md#install) can install both: choose the JASP
-module when asked, and the script runs step 3 for you with JASP's R. Then do step 4.
+module when asked, and the script runs step 3 for you with JASP's R. Then do steps 4 and 5.
 
 ## Use
 
