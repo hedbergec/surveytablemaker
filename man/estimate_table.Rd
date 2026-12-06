@@ -130,39 +130,135 @@ standard error of zero, and fewer than 30 records.
 }
 
 \examples{
-# acs_example is made-up data in the layout of the ACS PUMS person file.
-# The mutate statements turn its raw codes into the rows, columns and statistic.
+# ---- Replicate weights: ACS PUMS ----
+# acs_example is made-up data in the layout of the ACS PUMS person file, with its
+# 80 replicate weights. The mutate statements turn its raw codes into the rows,
+# the columns and the 0/1 variable whose mean is the share.
+# Share of people age 25 to 64 with an associate's degree or higher, by state (rows),
+# and by race/ethnicity, English ability, poverty and disability (blocks of columns).
 x <- estimate_table(
   acs_example,
   rows      = "State",
-  cols      = c("RaceEth", "Sex"),
+  cols      = c("RaceEth", "LEP", "Poverty130", "Any_Disability"),
   statistic = "mean",
-  variable  = "Degree",
+  variable  = "AABetter",
   design    = design_acs(),
   filter    = "AGEP >= 25 & AGEP <= 64",
   year      = "YEAR",
+  row_total = "All six states",
   mutate    = "
     # State FIPS codes
     State = factor(STATE, levels = c(4, 6, 8, 32, 35, 49),
                    labels = c('Arizona', 'California', 'Colorado', 'Nevada', 'New Mexico', 'Utah')),
 
-    # Race and ethnicity from two questions. Hispanic people can be of any race,
-    # so Hispanic origin comes first. HISP: 1 not Hispanic, 2 to 24 a Hispanic origin.
-    RaceEth = case_when(
-      HISP > 1       ~ 'Hispanic',
-      RAC1P == 1     ~ 'White',
-      RAC1P == 2     ~ 'Black',
-      TRUE           ~ 'Another group'
+    # Race/ethnicity: anyone of Hispanic origin (HISP > 1) is Hispanic;
+    # the other groups come from RAC1P
+    RaceEth = factor(
+      case_when(
+        HISP > 1       ~ 'Hispanic',
+        RAC1P == 1     ~ 'White',
+        RAC1P == 2     ~ 'Black',
+        RAC1P \%in\% 3:5 ~ 'Native American',
+        RAC1P \%in\% 6:7 ~ 'Asian',
+        RAC1P \%in\% 8:9 ~ 'Other'
+      ),
+      levels = c('White', 'Hispanic', 'Black', 'Native American', 'Asian', 'Other')
     ),
-    Sex = if_else(SEX == 1, 'Male', 'Female'),
 
-    # SCHL 20 associate's degree, 21 bachelor's, 22 to 24 graduate degrees
-    Degree = as.numeric(SCHL >= 20)
+    # English ability (ENG). Missing for people who speak only English,
+    # so they are in neither column (but are in the Total column)
+    LEP = factor(
+      case_when(
+        ENG \%in\% 1:2 ~ 'Proficient in English',
+        ENG \%in\% 3:4 ~ 'Limited English Proficiency'
+      ),
+      levels = c('Limited English Proficiency', 'Proficient in English')
+    ),
+
+    # Poverty ratio (POVPIP). Missing for people in group quarters
+    Poverty130 = factor(
+      case_when(
+        POVPIP <  130 ~ '<130\% of FPL',
+        POVPIP >= 130 ~ '>=130\% FPL'
+      ),
+      levels = c('<130\% of FPL', '>=130\% FPL')
+    ),
+
+    # Any of the six disability items equal to 1 ('yes')
+    Any_Disability = factor(
+      if_else(
+        DDRS == 1 | DEAR == 1 | DEYE == 1 | DOUT == 1 | DPHY == 1 | DREM == 1,
+        'Has Disability', 'No Disability'
+      ),
+      levels = c('No Disability', 'Has Disability')
+    ),
+
+    # Associate's degree or better: SCHL 20 associate's, 21 bachelor's, 22 to 24 graduate
+    AABetter = as.numeric(SCHL >= 20)
   "
 )
 x
 as_grid(x)
 as_grid(x, "se")
+as_grid(x, "N")
+
+# ---- Taylor series: CPS basic monthly ----
+# cps_example is made-up data in the layout of an IPUMS-CPS basic monthly extract:
+# 12 months of 2024. It has no replicate weights, so the standard errors come from
+# Taylor series linearization, with households (CPSID) as clusters, because a household
+# is interviewed in several months. apply_subset() keeps people age 25 to 64 who were
+# asked about certificates (PROFCERT 99 = not asked).
+cps <- apply_subset(cps_example, filter = "AGE >= 25 & AGE <= 64 & PROFCERT \%in\% 1:2")
+
+# Share with a certificate or license and no degree, by state (rows),
+# and by race/ethnicity and disability (blocks of columns)
+y <- estimate_table(
+  cps,
+  rows      = "State",
+  cols      = c("RaceCats", "DiffCat"),
+  statistic = "mean",
+  variable  = "NoDegCred",
+  design    = design_taylor("WTFINL", psu = "CPSID"),
+  year      = "YEAR",
+  row_total = "All six states",
+  mutate    = "
+    State = factor(STATEFIP, levels = c(4, 6, 8, 32, 35, 49),
+                   labels = c('Arizona', 'California', 'Colorado', 'Nevada', 'New Mexico', 'Utah')),
+
+    # Race/ethnicity: any Hispanic origin (HISPAN 100 to 612) is Hispanic;
+    # the other groups come from RACE
+    RaceCats = factor(
+      case_when(
+        HISPAN > 0                ~ 'Hispanic',
+        RACE == 100               ~ 'White',
+        RACE == 200               ~ 'Black',
+        RACE == 300               ~ 'Native American',
+        RACE >= 650 & RACE <= 652 ~ 'Asian',
+        RACE >= 700               ~ 'Other'
+      ),
+      levels = c('White', 'Hispanic', 'Black', 'Native American', 'Asian', 'Other')
+    ),
+
+    # Any difficulty (DIFFANY 1 = no, 2 = yes)
+    DiffCat = factor(
+      case_when(
+        DIFFANY == 1 ~ 'No difficulty',
+        DIFFANY == 2 ~ 'Has difficulty'
+      ),
+      levels = c('No difficulty', 'Has difficulty')
+    ),
+
+    # Certificate or license (PROFCERT 2 = yes) and no degree: below an associate's
+    # (EDUC < 91), or college without a degree (EDUC 100 to 110 or 120 to 122)
+    NoDegCred = as.numeric(
+      PROFCERT == 2 &
+        (EDUC < 91 | (EDUC >= 100 & EDUC <= 110) | (EDUC >= 120 & EDUC <= 122))
+    )
+  "
+)
+y
+as_grid(y, "se")
+as_grid(y, "N_clusters")   # households behind each cell
 
 # The same cell, straight from the survey package
 des <- as_survey_design(acs_example[acs_example$YEAR == 2024, ], design_acs())
