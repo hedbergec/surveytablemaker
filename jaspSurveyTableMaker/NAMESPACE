@@ -1,3 +1,0 @@
-import(jaspBase)
-export(SurveyTable)
-export(SurveyFunction)

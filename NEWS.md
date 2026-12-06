@@ -19,11 +19,10 @@ A general wrapper for the survey package. Nothing in the package is tied to one 
   of new variables. `set_data_source()` records how data read another way were made.
 * Scripts keep the comments typed in mutate statements and conditions, describe the design, and explain each step.
 * New statistics `"row_proportion"`, `"col_proportion"`, `"row_percent"` and `"col_percent"`: the share of each row
-  group in each column group, or the reverse, with standard errors, in the app and in JASP too.
+  group in each column group, or the reverse, with standard errors, in the app too.
 * `add_estimates()` can subtract (`operation = "difference"`), such as one year from another.
 * The app has new steps: *Prepare* (create variables, keep records and variables, save the prepared data) and *Any
   survey function*, and every design setting.
-* A JASP module, in `jaspSurveyTableMaker/`, with the analyses *Survey Table* and *Any Survey Function*.
 
 ## Changed
 

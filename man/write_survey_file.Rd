@@ -21,7 +21,7 @@ The paths of the files written, invisibly.
 \description{
 Writes the data to a CSV file and, next to it, an R script that reads the original file and repeats every step:
 the variables created with \code{\link[=apply_mutate]{apply_mutate()}} and the records and variables kept with \code{\link[=apply_subset]{apply_subset()}}. A smaller
-file is easier to open in other programs, such as JASP.
+file is easier to open in other programs.
 }
 \examples{
 small <- apply_subset(acs_example, "STATE == 4",

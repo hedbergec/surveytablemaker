@@ -13,8 +13,7 @@ Description: Wraps the 'survey' package from reading a file to a finished result
     weighted N in every cell. Any other function of the 'survey' package, such as
     regression models and tests, can be run the same way. Every result comes with
     an R script, with comments, that makes it again. All of this can be done in
-    code or in a 'shiny' app opened with report_survey_estimation(); a 'JASP'
-    module in the source repository does the same inside 'JASP'.
+    code or in a 'shiny' app opened with report_survey_estimation().
 License: MIT + file LICENSE
 Encoding: UTF-8
 LazyData: true

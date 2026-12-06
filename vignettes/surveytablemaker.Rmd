@@ -20,7 +20,7 @@ so the code works on real files, but the numbers mean nothing.
 library(surveytablemaker)
 ```
 
-# The app and JASP
+# The app
 
 Everything in this guide can also be done without code:
 
@@ -29,8 +29,7 @@ report_survey_estimation()
 ```
 
 The app has one tab for each step: *Data*, *Prepare*, *Table*, *Any survey function* and *Saved tables*. Each
-result has an *R script* tab with the code that makes it again, which is the code shown in this guide. The JASP module
-in the source repository, `jaspSurveyTableMaker`, has the same steps.
+result has an *R script* tab with the code that makes it again, which is the code shown in this guide.
 
 # Read the data
 

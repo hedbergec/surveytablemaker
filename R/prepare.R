@@ -185,7 +185,7 @@ variable_counts <- function(v, group) {
 #'
 #' Writes the data to a CSV file and, next to it, an R script that reads the original file and repeats every step:
 #' the variables created with [apply_mutate()] and the records and variables kept with [apply_subset()]. A smaller
-#' file is easier to open in other programs, such as JASP.
+#' file is easier to open in other programs.
 #'
 #' @param data A data frame.
 #' @param file Path of the CSV file.

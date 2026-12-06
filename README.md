@@ -1,7 +1,7 @@
 # surveytablemaker
 
 A wrapper for the R [survey](https://cran.r-project.org/package=survey) package, from reading a file to a finished
-result, in code, in a point-and-click app, or in [JASP](https://jasp-stats.org).
+result, in code or in a point-and-click app.
 
 * **Create variables** with [dplyr](https://dplyr.tidyverse.org) `mutate()` statements.
 * **Keep records and variables**, and save the prepared data as a CSV file.
@@ -23,20 +23,15 @@ result, in code, in a point-and-click app, or in [JASP](https://jasp-stats.org).
 ## Install
 
 1. Install [R](https://cran.r-project.org) (version 4.1 or later).
-2. Open R and run the line for your computer:
+2. Open R and run this line (the same on Windows, Mac and Linux):
 
-| Your computer | Run this one line in R |
-|---|---|
-| Windows | `source("https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/install/install_windows.R")` |
-| Mac | `source("https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/install/install_mac.R")` |
-| Linux | `source("https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/install/install_linux.R")` |
+   ```r
+   source("https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/install/install.R")
+   ```
 
-   The script asks what to install: the R package and its app, or those and the module for JASP. Choose the first if
-   you will not use JASP. (The JASP module can also be installed from inside JASP, without R: see
-   [Use it in JASP](#use-it-in-jasp).)
 3. To update later, run the same line again.
 
-If you would rather type the commands yourself, the R package alone needs only:
+If you would rather type the commands yourself:
 
 ```r
 install.packages("remotes")
@@ -57,7 +52,7 @@ report_survey_estimation()
 4. **Any survey function.** Run `svyglm()`, `svychisq()` or any other function of the survey package.
 5. **Saved tables.** Add or subtract two tables from independent samples.
 
-To try the app or JASP with a file, use the made-up data in [`examples/`](examples/README.md). New to the app? The [step-by-step example](tutorial/README.md), with pictures, makes a first table from the
+To try the app with a file, use the made-up data in [`examples/`](examples/README.md). New to the app? The [step-by-step example](tutorial/README.md), with pictures, makes a first table from the
 example data.
 
 Every result can be saved as an Excel file with the R script that makes it again. The app runs on your own
@@ -132,39 +127,6 @@ variances, and any function that works with `survey::svyby()`, such as `svycipro
 With `estimate_survey()`: any function of the survey package whose arguments are a formula and a design, such as
 `svyglm()`, `svychisq()`, `svyttest()`, `svyolr()`, `svycoxph()`, `svyquantile()` or `svyby()`, followed by any code
 that uses the result, such as `regTermTest()` or `svycontrast()`.
-
-## Use it in JASP
-
-The same features are available in [JASP](https://jasp-stats.org) as a module called **Survey Tables**.
-
-1. Install JASP (free) from <https://jasp-stats.org/download/>. On a Mac, choose Apple silicon or Intel to match
-   your Mac. On Linux, install JASP from Flathub: <https://flathub.org/apps/org.jaspstats.JASP>. You do not need to
-   install R: the module uses the R inside JASP.
-2. In JASP, click the **+** at the top right and turn on **R console**. Click the new **R** button in the ribbon.
-3. Paste this line into the R console and click **Run code**:
-
-   ```r
-   source("https://raw.githubusercontent.com/hedbergec/surveytablemaker/main/install/install_in_jasp.R")
-   ```
-
-   Wait until it says **Done** (a minute or two). It makes the file `jaspSurveyTableMaker.JASPModule` in your
-   Documents folder, built for JASP's own version of R, and copies the file's name for you.
-4. *Install Module* is in the **+** menu only in developer mode: open the menu (the three lines at the top left),
-   go to *Preferences > Advanced*, and tick *Developer mode*. Leave the boxes under *Development module* empty (clear
-   them if you tried Survey Tables as a developer module before).
-5. Click the **+** at the top right, choose **Install Module**, and choose the file. In the file window, paste the
-   file's name: on Windows in the *File name* box; on a Mac press Cmd+Shift+G first; on Linux press Ctrl+L first. A
-   **Survey Tables** button appears in the ribbon, and it stays installed when you close JASP.
-
-**To update**, or after you update JASP (a new JASP can come with a new version of R), run the line in step 3 again
-and install the new file.
-
-In the module, nothing is estimated until you press **Run**; **Apply** prepares the data and shows them first.
-
-If you have R and want the R package too, the lines in [Install](#install) above can install both: choose the JASP
-module when asked, and the script runs step 3 for you with JASP's R. Then do steps 4 and 5.
-
-More about the module is in its [README](jaspSurveyTableMaker/README.md).
 
 ## Good to know
 
